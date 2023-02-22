@@ -1,0 +1,31 @@
+{
+  "root": "services/jarvis",
+  "sourceRoot": "services/jarvis/src",
+  "projectType": "application",
+  "targets": {
+    "build": {
+      "executor": "@nrwl/node:webpack",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "outputPath": "build/services/jarvis",
+        "main": "services/jarvis/src/index.ts",
+        "tsConfig": "services/jarvis/tsconfig.app.json",
+        "generatePackageJson": true,
+        "forwardAllArgs": false
+      }
+    },
+    "serve": {
+      "executor": "@nrwl/node:node",
+      "options": {
+        "buildTarget": "services/jarvis:build"
+      }
+    },
+    "lint": {
+      "executor": "@nrwl/linter:eslint",
+      "outputs": ["{options.outputFile}"],
+      "options": {
+        "lintFilePatterns": ["services/jarvis/**/*.ts"]
+      }
+    }
+  }
+}

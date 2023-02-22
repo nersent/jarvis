@@ -1,0 +1,14 @@
+{
+  "root": "common/node",
+  "sourceRoot": "common/node/src",
+  "projectType": "library",
+  "targets": {
+    "lint": {
+      "executor": "@nrwl/linter:eslint",
+      "outputs": ["{options.outputFile}"],
+      "options": {
+        "lintFilePatterns": ["common/node/**/*.ts"]
+      }
+    }
+  }
+}

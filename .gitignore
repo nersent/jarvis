@@ -1,0 +1,19 @@
+node_modules
+.env
+build
+.data
+.env
+.wandb
+__pycache__
+.out
+xd.csv
+.volumes
+yarn-error.log
+.queue-cache.json
+xd.json
+.accounts.json
+.accounts copy 2.json
+.accounts copy.json
+.github-accounts.json
+.top_level_repos.txt
+.dumps
