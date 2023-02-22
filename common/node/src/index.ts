@@ -9,5 +9,6 @@ export * from "./assert";
 export * from "./types";
 export * from "./csv";
 export * from "./hash";
-export * from "./child-process";
+export * from "./child_process";
 export * from "./buffer";
+export * from "./alphabet";
