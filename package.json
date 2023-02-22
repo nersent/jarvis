@@ -54,7 +54,9 @@
     "tough-cookie": "^4.0.0",
     "ts-jest": "^27.1.4",
     "ts-node": "^10.4.0",
+    "ts-reflection": "^0.3.0",
     "tsc-watch": "^4.6.0",
+    "tst-reflect-transformer": "^0.12.5",
     "typescript": "^4.7.0-dev.20220225"
   },
   "dependencies": {
@@ -109,6 +111,8 @@
     "rxjs": "^7.8.0",
     "smtp-server": "^3.11.0",
     "tslib": "^2.4.1",
+    "tst-reflect": "^0.12.0",
+    "typescript-rtti": "^0.8.3",
     "uuid": "^9.0.0",
     "winston": "^3.8.2",
     "yesno": "^0.4.0"
