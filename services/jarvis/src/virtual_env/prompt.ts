@@ -1,41 +1,47 @@
-// export interface PromptBuilder {
-//   buildPrompt(): string;
-// }
+import { VirtualMethod, VirtualMethodArgument } from "./decorators";
 
-// export interface VirtualMethodMetadata {
-//   name: string;
-//   scope?: string;
-//   description?: string;
-//   returnType?: string;
-//   args?: string;
-//   examples?: string;
-// }
+export const virtualMethodToPrompt = (data: VirtualMethod): string => {
+  let prompt = `\``;
 
-// export const getVirtualMethodMetadata = (
-//   target: any,
-//   methodName: string,
-// ): VirtualMethodMetadata => {
-//   return { name: "methodName" };
-// };
+  if (data.parent?.scope != null) {
+    prompt += `${data.parent?.scope}.`;
+  }
 
-// export const buildPromptFromVirtualMethod = (
-//   metadata: VirtualMethodMetadata,
-// ): string => {
-//   let prompt = `\``;
-//   if (metadata.scope != null) {
-//     prompt += `${metadata.scope}.`;
-//   }
-//   prompt += `${metadata.name}(`;
-//   if (metadata.args != null) {
-//     prompt += `${metadata.args}`;
-//   }
-//   prompt += `) => \`${metadata.returnType ?? "void"}\``;
-//   if (metadata.description != null) {
-//     prompt += `\n${metadata.description}`;
-//   }
-//   if (metadata.examples != null) {
-//     prompt += `\nExamples:\n`;
-//     prompt += metadata.examples;
-//   }
-//   return prompt;
-// };
+  prompt += `${data.name}(`;
+
+  prompt += data.args.map((r) => virtualMethodArgumentToPrompt(r)).join(", ");
+
+  prompt += `) => ${data.returnType ?? "void"}\``;
+
+  if (data.description != null) {
+    prompt += `\n${data.description}`;
+  }
+
+  for (const arg of data.args) {
+    if (arg.description != null) {
+      prompt += `\nArgument \`${arg.name}\`: ${arg.description}`;
+    }
+  }
+  // if (data.examples != null) {
+  //   prompt += `\nExamples:\n`;
+  //   prompt += data.examples;
+  // }
+  return prompt;
+};
+
+export const virtualMethodArgumentToPrompt = (
+  data: VirtualMethodArgument,
+): string => {
+  let prompt = ``;
+  if (data.name != null) {
+    prompt += `${data.name}: ${data.type}`;
+  }
+  if (data.defaultValue != null) {
+    prompt += ` = ${data.defaultValue}`;
+  }
+  return prompt;
+};
+
+export const virtualMethodsPrompt = (methods: VirtualMethod[]): string => {
+  return methods.map((r) => virtualMethodToPrompt(r)).join("\n\n");
+};

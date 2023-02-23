@@ -2,7 +2,7 @@
 // import { NetworkVirtualModule } from "./virtual_env/modules/network";
 // import { VirtualEnv } from "./virtual_env/virtual_env";
 import "reflect-metadata";
-
+import { getVirtualModule } from "./virtual_env/decorators";
 import { FileSystemVirtualModule } from "./virtual_env/modules/fs_virtual_module";
 import { NetworkVirtualModule } from "./virtual_env/modules/network_virtual_module";
 import { VirtualEnvContext } from "./virtual_env/virtual_env_context";
@@ -13,16 +13,19 @@ process.on("exit", () => {
 
 const main = async (): Promise<void> => {
   const fsModule = new FileSystemVirtualModule();
-  const networkModule = new NetworkVirtualModule();
 
-  const ctx = new VirtualEnvContext({
-    fs: fsModule,
-    network: networkModule,
-  });
+  const ctx = new VirtualEnvContext([fsModule]);
 
-  const prompt = ctx.buildPrompt();
+  const prompt = ctx.buildPrompt("xd");
 
   console.log(prompt);
+
+  // const xd = getVirtualModule(fsModule);
+
+  // const ctx = new VirtualEnvContext({
+  //   fs: fsModule,
+  //   network: networkModule,
+  // });
 
   // const metadata = getVirtualMethodMetadata(fsModule, "readFile");
   // const prompt = buildPromptFromVirtualMethod(metadata);

@@ -62,95 +62,101 @@
 
 import { getClassMethods } from "@common/node";
 
-import { getVirtualMethodMetadata, getVirtualMethodNames } from "./decorators";
-
-export interface VirtualModule {
-  readonly description: string;
-}
+import { getVirtualMethodNames, VirtualModule } from "./decorators";
 
 export class VirtualEnvContext {
-  constructor(protected readonly modules: Record<string, VirtualModule>) {}
+  constructor(private readonly modules: VirtualModule[]) {}
 
-  public buildPrompt(): string {
+  public buildPrompt(input: string): string {
     let prompt = ``;
     prompt += `You are a virtual assistant called Jarvis.`;
     prompt += `\n\n`;
 
     for (const moduleName in this.modules) {
       const module = this.modules[moduleName];
-      prompt += this.buildPromptForModule(module, moduleName);
+      if ("toPrompt" in (module as any)) {
+        prompt += (module as any).toPrompt();
+      }
     }
 
     return prompt;
   }
 
-  protected buildPromptForModule(
-    module: VirtualModule,
-    moduleScope: string,
-  ): string {
-    let prompt = ``;
+  // protected buildPromptForModule(
+  //   module: VirtualModule,
+  //   moduleScope: string,
+  // ): string {
+  //   const prompt = ``;
 
-    const methods = getVirtualMethodNames(module);
+  //   const methods = getVirtualMethodNames(module);
 
-    for (const methodName of methods) {
-      prompt += this.buildPromptForMethod(
-        module,
-        moduleScope,
-        (module as any)[methodName],
-        methodName,
-      );
-      prompt += `\n\n`;
-    }
+  //   for (const methodName of methods) {
+  //     prompt += this.buildPromptForMethod(
+  //       module,
+  //       moduleScope,
+  //       (module as any)[methodName],
+  //       methodName,
+  //     );
+  //     prompt += `\n\n`;
+  //   }
 
-    return prompt;
-  }
+  //   return prompt;
+  // }
 
-  protected buildPromptForMethod(
-    module: VirtualModule,
-    scope: string,
-    method: (...args: any[]) => any,
-    methodName: string,
-  ): string {
-    const metadata = getVirtualMethodMetadata(module, methodName);
+  // protected buildPromptForMethod(
+  //   module: VirtualModule,
+  //   scope: string,
+  //   method: (...args: any[]) => any,
+  //   methodName: string,
+  // ): string {
+  //   const metadata = getVirtualMethodMetadata(module, methodName);
+  // }
+  // protected buildPromptForMethod(
+  //   module: VirtualModule,
+  //   scope: string,
+  //   method: (...args: any[]) => any,
+  //   methodName: string,
+  // ): string {
+  //   const metadata = getVirtualMethodMetadata(module, methodName);
 
-    // console.log(metadata);
-    // const args = Reflect.getMetadata("design:paramtypes", module, methodName);
-    // const returnType = Reflect.getMetadata(
-    //   "design:returntype",
-    //   module,
-    //   methodName,
-    // );
-    // console.log(args);
+  //   // console.log(metadata);
+  //   // const args = Reflect.getMetadata("design:paramtypes", module, methodName);
+  //   // const returnType = Reflect.getMetadata(
+  //   //   "design:returntype",
+  //   //   module,
+  //   //   methodName,
+  //   // );
+  //   // console.log(args);
 
-    let prompt = `\``;
+  //   let prompt = `\``;
 
-    prompt += `${scope}.`;
-    prompt += `${methodName}(`;
+  //   prompt += `${scope}.`;
+  //   prompt += `${methodName}(`;
 
-    prompt += metadata.args.map((arg) => arg.name).join(", ");
+  //   prompt += metadata.args.map((arg) => arg.name).join(", ");
 
-    prompt += `) => \`${metadata.returnType}\``;
+  //   prompt += `) => \`${metadata.returnType}\``;
 
-    // // get returntype of returnType
-    // const returnTypeReturnType = Reflect.getMetadata(
-    //   "design:returntype",
-    //   returnType,
-    // );
+  //   // // get returntype of returnType
+  //   // const returnTypeReturnType = Reflect.getMetadata(
+  //   //   "design:returntype",
+  //   //   returnType,
+  //   // );
 
-    // console.log(returnTypeReturnType);
+  //   // console.log(returnTypeReturnType);
 
-    // console.log(returnType);
-    // if (metadata.args != null) {
-    //   prompt += `${metadata.args}`;
-    // }
-    // prompt += `) => \`${metadata.returnType ?? "void"}\``;
-    // if (metadata.description != null) {
-    //   prompt += `\n${metadata.description}`;
-    // }
-    // if (metadata.examples != null) {
-    //   prompt += `\nExamples:\n`;
-    //   prompt += metadata.examples;
-    // }
-    return prompt;
-  }
+  //   // console.log(returnType);
+  //   // if (metadata.args != null) {
+  //   //   prompt += `${metadata.args}`;
+  //   // }
+  //   // prompt += `) => \`${metadata.returnType ?? "void"}\``;
+  //   // if (metadata.description != null) {
+  //   //   prompt += `\n${metadata.description}`;
+  //   // }
+  //   // if (metadata.examples != null) {
+  //   //   prompt += `\nExamples:\n`;
+  //   //   prompt += metadata.examples;
+  //   // }
+  //   return prompt;
+  // }
 }

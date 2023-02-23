@@ -1,32 +1,65 @@
 import { readFile, writeFile } from "fs/promises";
 
-import { virtualMethod } from "../decorators";
-import { VirtualModule } from "../virtual_env_context";
+import {
+  module,
+  arg,
+  method,
+  VirtualModule,
+  VirtualMethod,
+  getVirtualModuleMethods,
+  VirtualComponentPromptBuilder,
+} from "../decorators";
+import { virtualMethodsPrompt, virtualMethodToPrompt } from "../prompt";
 
 export type FileSystemFileEncoding = "utf-8" | "ascii" | "binary";
 
-export class FileSystemVirtualModule implements VirtualModule {
+export class FileSystemVirtualModule
+  implements VirtualModule, VirtualComponentPromptBuilder
+{
+  public readonly scope = "fs";
+
   public readonly description = "Manages the file system";
 
-  @virtualMethod({
+  public get methods(): VirtualMethod[] {
+    return getVirtualModuleMethods(this);
+  }
+
+  public toPrompt(): string {
+    return virtualMethodsPrompt(this.methods);
+  }
+
+  @method({
     description: "Reads a file",
     returnType: "Promise<string | Buffer>",
   })
   public async readFile(
+    @arg({ name: "path", type: "string" })
     path: string,
+    @arg({
+      name: "encoding",
+      type: "FileSystemFileEncoding",
+      defaultValue: '"utf-8"',
+    })
     encoding: FileSystemFileEncoding = "utf-8",
   ): Promise<string | Buffer> {
     return readFile(path, encoding);
   }
 
-  @virtualMethod({
+  @method({
     description: "Writes a file",
     returnType: "Promise<string | Buffer>",
   })
   public async writeFile(
+    @arg({ name: "path", type: "string" })
     path: string,
+    @arg({ name: "data", type: "string | Buffer" })
     data: string | Buffer,
-    encoding: BufferEncoding = "utf-8",
+    @arg({
+      name: "encoding",
+      type: "FileSystemFileEncoding",
+      defaultValue: '"utf-8"',
+    })
+    encoding: FileSystemFileEncoding = "utf-8",
   ): Promise<void> {
     await writeFile(path, data, encoding);
   }
