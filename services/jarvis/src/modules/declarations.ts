@@ -3,7 +3,7 @@ export interface Modules {
   network: NetworkModule;
   wikipedia: WikipediaModule;
   openAI: OpenAIModule;
-  textAnalysis: TextAnalysisModule;
+  text: TextModule;
   code: CodeModule;
 }
 
@@ -218,7 +218,7 @@ export interface OpenAIModule {
   gpt3(prompt: string): Promise<string>;
 }
 
-export interface TextAnalysisModule {
+export interface TextModule {
   /**
    * Summarizes the given text.
    * Text longer than 4000 characters will be truncated.
@@ -230,19 +230,30 @@ export interface TextAnalysisModule {
    * Text longer than 4000 characters will be truncated.
    * @param maxTokens Defaults to 512.
    */
-  summarizeDifficultText(text: string, maxTokens?: number): Promise<string>;
+  explain(text: string, maxTokens?: number): Promise<string>;
   /**
    * Summarizes the given unstructered text by creating a table.
    * Text longer than 4000 characters will be truncated.
    * @param maxTokens Defaults to 512.
    */
-  summarizationTable(text: string, maxTokens?: number): Promise<string>;
+  summarizeToTable(text: string, maxTokens?: number): Promise<string>;
   /**
    * Extracts keywords from the given text.
    * Text longer than 4000 characters will be truncated.
    * @param maxTokens Defaults to 512.
    */
   extractKeywords(text: string, maxTokens?: number): Promise<string>;
+  /**
+   * Corrects sentences.
+   * Text longer than 4000 characters will be truncated.
+   * @param language Defaults to "english".
+   * @param maxTokens Defaults to 512.
+   */
+  correctSentence(
+    text: string,
+    language?: string,
+    maxTokens?: number,
+  ): Promise<string>;
 }
 
 export interface CodeModule {
@@ -259,9 +270,14 @@ export interface CodeModule {
    */
   estimateTimeComplexity(code: string, maxTokens?: number): Promise<string>;
   /**
-   * Generates SQL from a given prompt.
-   * Prompt longer than 4000 characters will be truncated.
+   * Generates SQL from a given text.
+   * Text longer than 4000 characters will be truncated.
    * @param maxTokens Defaults to 512.
    */
-  generateSQL(prompt: string): Promise<string>;
+  generateSQL(text: string): Promise<string>;
+  /**
+   * Translate text into programmatic commands.
+   * Text longer than 4000 characters will be truncated.
+   */
+  commandFromText(text: string): Promise<string>;
 }

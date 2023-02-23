@@ -17,8 +17,9 @@ export class ExecutionContext {
     }
 
     const script = new Script(code, {
-      displayErrors: true,
       filename: "jarvis.js",
+      displayErrors: true,
+      lineOffset: 0,
     });
 
     const res = await script.runInNewContext(this.vmContext);

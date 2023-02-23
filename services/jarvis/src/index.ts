@@ -17,7 +17,7 @@ import { CodeModule } from "./modules/code_module";
 import { FileSystemModule } from "./modules/fs_module";
 import { NetworkModule } from "./modules/network_module";
 import { OpenAIModule } from "./modules/openai_module";
-import { TextAnalysisModule } from "./modules/text_analysis_module";
+import { TextModule } from "./modules/text_module";
 import { WikipediaModule } from "./modules/wikipedia_module";
 import { buildPrompt } from "./prompt";
 // import { getVirtualModule } from "./virtual_env/decorators";
@@ -41,7 +41,7 @@ const main = async (): Promise<void> => {
   const network = new NetworkModule(fs);
   const wikipedia = new WikipediaModule();
   const openAI = new OpenAIModule(openAIClient);
-  const textAnalysis = new TextAnalysisModule(openAIClient);
+  const text = new TextModule(openAIClient);
   const code = new CodeModule(openAIClient);
 
   const executionCtx = new ExecutionContext({
@@ -50,7 +50,7 @@ const main = async (): Promise<void> => {
       network,
       wikipedia,
       openAI,
-      textAnalysis,
+      text,
       code,
     },
     console,
@@ -69,17 +69,17 @@ const main = async (): Promise<void> => {
   //     true,
   //   );
 
-  const jarvisContext = new JarvisContext({}, executionCtx, openAIClient);
+  // const jarvisContext = new JarvisContext({}, executionCtx, openAIClient);
 
-  const artifact = await jarvisContext.run(
-    // `Jarvis, I want you to write "hello world" into file named "cipa.txt"`,
-    // `Jarvis, find a wikipedia article about web browser bot prevention, summarize it to a table and save it to file called botd.txt`,
-    // `Jarvis, can estimate time complexity of code from url "https://pastebin.com/raw/247UB0yp" ?`,
-    // `Jarvis, can you make a sql query that selects all the users from the database?`,
-    `Jarvis, znajdź informacje na wikipedii o chromium. następnie przetłumacz ten artykuł używająć modułu openai z angielskiego na polski`,
-  );
+  // const artifact = await jarvisContext.run(
+  //   // `Jarvis, I want you to write "hello world" into file named "cipa.txt"`,
+  //   // `Jarvis, find a wikipedia article about web browser bot prevention, summarize it to a table and save it to file called botd.txt`,
+  //   // `Jarvis, can estimate time complexity of code from url "https://pastebin.com/raw/247UB0yp" ?`,
+  //   // `Jarvis, can you make a sql query that selects all the users from the database?`,
+  //   `Jarvis, znajdź informacje na wikipedii o chromium. następnie przetłumacz ten artykuł używająć modułu openai z angielskiego na polski`,
+  // );
 
-  artifact.print();
+  // artifact.print();
 
   // const searchIter = wikipedia.search(
   //   "virtual machine detection using javascript",
