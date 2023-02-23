@@ -17,3 +17,5 @@ xd.json
 .github-accounts.json
 .top_level_repos.txt
 .dumps
+.venv
+.prompt.txt
