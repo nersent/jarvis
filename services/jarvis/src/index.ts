@@ -83,11 +83,11 @@ const main = async (): Promise<void> => {
   // console.log(summary);
 
   const rootCtx = await JarvisContext.build(
-    `Jarvis, find any article on wikipedia about chromium web browser engine and summarize it in 50 words to console.`,
+    `Jarvis, find any article on wikipedia about chromium web browser engine. do not mistake it with chromium metal. summarize chromium web browser engine it in 500 words to console. `,
     { embeddingsManager, executionCtx, openAIClient },
   );
 
-  const ctx = await rootCtx.run(5, "full");
+  const ctx = await rootCtx.run(8, "full");
 
   const nodes = ctx.getNodesToTop().reverse();
 

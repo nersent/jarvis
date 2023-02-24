@@ -130,11 +130,12 @@ export class JarvisContext {
     const prompt = await this.buildPrompt();
 
     const promptCompletion = await this.deps.openAIClient.createCompletion({
-      model: "text-davinci-003",
+      // model: "text-davinci-003",
+      model: "code-davinci-002",
       prompt,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       max_tokens: 800,
-      temperature: 0,
+      temperature: 0.3,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       top_p: 1,
       // eslint-disable-next-line @typescript-eslint/naming-convention

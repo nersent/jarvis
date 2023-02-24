@@ -14,6 +14,8 @@ You need to output only once in the format:
 Code written by you
 ==OUTPUT_END==
 
+You cannot output nothing.
+
 ${apiDefinition}
 
 Do not mistake "context" for "content" and vice-versa.
@@ -107,7 +109,7 @@ console.log(resource);
 throw new Error("Could not find a resource");
 ==OUTPUT_END==
 
-Its important that your final code works correctly and outputs logs if needed.
+You can copy logs or code from the previous attempts to your output. You can look at logs if they match the task given to you.
 
 Example:
 ==TASK_START==
@@ -135,6 +137,7 @@ const res = await ctx.network.fetch("https://example.com/file.txt");
 const text = await res.data;
 console.log(text);
 await ctx.fs.writeFile("file.txt", text);
+await ctx.done();
 ==OUTPUT_END==
 
 Now you are given a history of your previous attempts:

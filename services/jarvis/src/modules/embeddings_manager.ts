@@ -108,6 +108,7 @@ export class EmbeddingsManager {
   ): Promise<CreateEmbeddingResponseDataInner> {
     const openAIEmbedding = await this.openAIClient.createEmbedding({
       model: "text-embedding-ada-002",
+      // model: "code-embedding-davinci-002",
       input: text,
     });
     const openAIEmbeddingEncoded = openAIEmbedding.data.data[0];
