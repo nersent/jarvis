@@ -1,3 +1,5 @@
+import { createHash } from "crypto";
+
 import { randomBytes } from "./crypto";
 
 export const makeIdAsync = async (length = 12): Promise<string> => {
@@ -37,4 +39,10 @@ export const removeAccentFromString = (str: string): string => {
 
 export const formatNumber = (value: number): string => {
   return value.toLocaleString("en-US");
+};
+
+export const md5 = (str: string): string => {
+  const hash = createHash("md5");
+  hash.update(str);
+  return hash.digest("hex");
 };

@@ -19,3 +19,4 @@ xd.json
 .dumps
 .venv
 .prompt.txt
+.embeddings_cache.json

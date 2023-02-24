@@ -5,6 +5,17 @@ import { TextModule as ITextModule } from "./declarations";
 export class TextModule implements ITextModule {
   constructor(protected readonly openAIClient: OpenAIApi) {}
 
+  public async complete(prompt: string, maxTokens = 512): Promise<string> {
+    const normalizedPrompt = prompt.slice(0, 4000);
+
+    const completion = await this.openAIClient.createCompletion({
+      model: "text-davinci-003",
+      prompt: normalizedPrompt,
+    });
+
+    return completion?.data?.choices[0]?.text ?? "";
+  }
+
   public async summarize(text: string, maxTokens = 512): Promise<string> {
     try {
       const normalizedText = text.slice(0, 4000);
@@ -55,10 +66,7 @@ export class TextModule implements ITextModule {
     }
   }
 
-  public async summarizeToTable(
-    text: string,
-    maxTokens = 512,
-  ): Promise<string> {
+  public async table(text: string, maxTokens = 512): Promise<string> {
     try {
       const normalizedText = text.slice(0, 4000);
 
@@ -83,7 +91,7 @@ export class TextModule implements ITextModule {
     }
   }
 
-  public async extractKeywords(text: string, maxTokens = 512): Promise<string> {
+  public async keywords(text: string, maxTokens = 512): Promise<string> {
     try {
       const normalizedText = text.slice(0, 4000);
 
@@ -108,17 +116,13 @@ export class TextModule implements ITextModule {
     }
   }
 
-  public async correctSentence(
-    text: string,
-    language = "english",
-    maxTokens = 512,
-  ): Promise<string> {
+  public async correct(text: string, maxTokens = 512): Promise<string> {
     try {
       const normalizedText = text.slice(0, 4000);
 
       const completion = await this.openAIClient.createCompletion({
         model: "text-davinci-003",
-        prompt: `Correct this text into standard ${language}:\n${normalizedText}`,
+        prompt: `Correct this text in its native language:\n${normalizedText}`,
         // eslint-disable-next-line @typescript-eslint/naming-convention
         max_tokens: maxTokens,
         temperature: 0,

@@ -1,37 +1,32 @@
-import { Context as VMContext, createContext, runInContext, Script } from "vm";
+import { NodeVM } from "vm2";
+
+export interface ExecutionContextOptions {
+  getAPIDelegate: () => Record<string, any>;
+}
 
 export class ExecutionContext {
-  private readonly vmContext: VMContext;
+  constructor(public readonly options: ExecutionContextOptions) {}
 
-  constructor(vmCtx: VMContext) {
-    this.vmContext = createContext(vmCtx, { name: "jarvis" });
-  }
+  public async run(
+    code: string,
+    apiOverrides?: Record<string, any>,
+  ): Promise<any> {
+    const normalizedCode = `
+module.exports = async () => {
+    ${code};
+ }
+    `.trim();
 
-  public async run(code: string, wrap?: boolean): Promise<any> {
-    if (wrap) {
-      code = `
-      (async () => {
-        ${code};
-      })();
-    `;
-    }
-
-    const script = new Script(code, {
-      filename: "jarvis.js",
-      displayErrors: true,
-      lineOffset: 0,
+    const vm = new NodeVM({
+      sandbox: {
+        ...this.options.getAPIDelegate(),
+        ...(apiOverrides ?? {}),
+      },
     });
 
-    const res = await script.runInNewContext(this.vmContext);
+    const fn = vm.run(normalizedCode, { filename: "jarvis.js" });
+    const res = await fn();
 
     return res;
-
-    // try {
-    //   const res = await script.runInNewContext(this.vmContext);
-    //   console.log(res);
-    //   return res;
-    // } catch (error) {
-    //   console.log("d");
-    // }
   }
 }

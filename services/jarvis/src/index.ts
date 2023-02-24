@@ -12,14 +12,14 @@ import "reflect-metadata";
 import wikijs from "wikijs";
 
 import { ExecutionContext } from "./jarvis/execution_context";
-import { JarvisContext } from "./jarvis/jarvis_context";
+import { JarvisContext, JarvisModel } from "./jarvis/jarvis_context";
 import { CodeModule } from "./modules/code_module";
+import { EMBEDDINGS } from "./modules/embeddings";
+import { EmbeddingsManager } from "./modules/embeddings_manager";
 import { FileSystemModule } from "./modules/fs_module";
 import { NetworkModule } from "./modules/network_module";
-import { OpenAIModule } from "./modules/openai_module";
 import { TextModule } from "./modules/text_module";
 import { WikipediaModule } from "./modules/wikipedia_module";
-import { buildPrompt } from "./prompt";
 // import { getVirtualModule } from "./virtual_env/decorators";
 // import { FileSystemVirtualModule } from "./virtual_env/modules/fs_virtual_module";
 // import { NetworkVirtualModule } from "./virtual_env/modules/network_virtual_module";
@@ -27,6 +27,16 @@ import { buildPrompt } from "./prompt";
 
 process.on("exit", () => {
   console.log("Process exited");
+});
+
+process.on("uncaughtException", (err) => {
+  console.log("Caught exception: " + err);
+  process.exit(1);
+});
+
+process.on("unhandledRejection", (reason, p) => {
+  console.log("Unhandled Rejection at: Promise ", p, " reason: ", reason);
+  process.exit(1);
 });
 
 const main = async (): Promise<void> => {
@@ -40,21 +50,59 @@ const main = async (): Promise<void> => {
   const fs = new FileSystemModule({ envPath });
   const network = new NetworkModule(fs);
   const wikipedia = new WikipediaModule();
-  const openAI = new OpenAIModule(openAIClient);
   const text = new TextModule(openAIClient);
   const code = new CodeModule(openAIClient);
 
   const executionCtx = new ExecutionContext({
-    ctx: {
-      fs,
-      network,
-      wikipedia,
-      openAI,
-      text,
-      code,
-    },
-    console,
+    getAPIDelegate: () => ({
+      ctx: {
+        fs,
+        network,
+        wikipedia,
+        text,
+        code,
+      },
+      console,
+    }),
   });
+
+  const embeddingManager = new EmbeddingsManager(
+    { cache: resolve(".embeddings_cache.json") },
+    openAIClient,
+  );
+  await embeddingManager.init();
+
+  const jarvis = new JarvisModel(
+    {},
+    executionCtx,
+    openAIClient,
+    embeddingManager,
+  );
+
+  // `Jarvis, I want you to write "hello world" into file named "cipa.txt"`,
+  // `Jarvis, find a wikipedia article about web browser bot prevention, summarize it to a table and save it to file called botd.txt`,
+  // `Jarvis, can estimate time complexity of code from url "https://pastebin.com/raw/247UB0yp" ?`,
+  // `Jarvis, can you make a sql query that selects all the users from the database?`,
+
+  const rootCtx = await jarvis.createContext(
+    `Jarvis, find an article on wikipedia about chromium web browser engine and summarize it in 1000 words`,
+  );
+
+  const lastCtx = await jarvis.forward(rootCtx);
+
+  lastCtx.print();
+
+  // const inputEmbedding = await embeddingManager.create(`Create a new file`);
+
+  // console.log(await embeddingManager.selectBest(inputEmbedding));
+
+  //   const prompt = await buildPrompt(`
+  //   Fetch an url at https://www.google.com and save it to a file called "google.html"
+  // `);
+
+  //   console.log(prompt);
+
+  //   await writeFile(resolve(".prompt.txt"), prompt, "utf-8");
 
   //   executionCtx.run(
   //     `

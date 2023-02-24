@@ -30,10 +30,7 @@ export class CodeModule implements ICodeModule {
     }
   }
 
-  public async estimateTimeComplexity(
-    code: string,
-    maxTokens = 512,
-  ): Promise<string> {
+  public async complexity(code: string, maxTokens = 512): Promise<string> {
     try {
       const normalizedCode = code.slice(0, 4000);
 
@@ -58,7 +55,7 @@ export class CodeModule implements ICodeModule {
     }
   }
 
-  public async generateSQL(code: string, maxTokens = 512): Promise<string> {
+  public async sql(code: string, maxTokens = 512): Promise<string> {
     try {
       const normalizedCode = code.slice(0, 4000);
 
@@ -83,7 +80,7 @@ export class CodeModule implements ICodeModule {
     }
   }
 
-  public async commandFromText(text: string, maxTokens = 512): Promise<string> {
+  public async command(text: string, maxTokens = 512): Promise<string> {
     try {
       const normalizedText = text.slice(0, 4000);
 
