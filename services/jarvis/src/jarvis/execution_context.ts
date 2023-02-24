@@ -17,10 +17,20 @@ module.exports = async () => {
  }
     `.trim();
 
+    const api = this.options.getAPIDelegate();
+
     const vm = new NodeVM({
       sandbox: {
-        ...this.options.getAPIDelegate(),
-        ...(apiOverrides ?? {}),
+        ...api,
+        ...({
+          ...apiOverrides,
+          ...{
+            ctx: {
+              ...api["ctx"],
+              ...apiOverrides?.["ctx"],
+            },
+          },
+        } ?? {}),
       },
     });
 

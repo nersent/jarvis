@@ -93,12 +93,12 @@ export class EmbeddingsManager {
     return sorted.slice(0, limit).map((item) => item.item);
   }
 
-  public async encode(text: string, textHash: string): Promise<Embedding> {
+  public async encode(text: string, textHash?: string): Promise<Embedding> {
     const chunkEncoded = await this.encodeFromOpenAI(text);
 
     return {
       text,
-      textHash,
+      textHash: textHash ?? hashEmbeddingText(text),
       encoded: chunkEncoded,
     };
   }

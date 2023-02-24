@@ -12,7 +12,7 @@ import "reflect-metadata";
 import wikijs from "wikijs";
 
 import { ExecutionContext } from "./jarvis/execution_context";
-import { JarvisContext, JarvisModel } from "./jarvis/jarvis_context";
+import { JarvisContext } from "./jarvis/jarvis_context";
 import { CodeModule } from "./modules/code_module";
 import { EMBEDDINGS } from "./modules/embeddings";
 import { EmbeddingsManager } from "./modules/embeddings_manager";
@@ -66,31 +66,51 @@ const main = async (): Promise<void> => {
     }),
   });
 
-  const embeddingManager = new EmbeddingsManager(
+  const embeddingsManager = new EmbeddingsManager(
     { cache: resolve(".embeddings_cache.json") },
     openAIClient,
   );
-  await embeddingManager.init();
+  await embeddingsManager.init();
 
-  const jarvis = new JarvisModel(
-    {},
-    executionCtx,
-    openAIClient,
-    embeddingManager,
+  // let wikipediaPage: any = await wikipedia.page("Chromium Web Browser Engine");
+  // if (!wikipediaPage) {
+  //   wikipediaPage = await wikipedia.search("Chromium Web Browser Engine");
+  //   if (!wikipediaPage) {
+  //     throw new Error("Wikipedia page not found");
+  //   }
+  // }
+  // const summary = await text.summarize(wikipediaPage.content, 1000);
+  // console.log(summary);
+
+  const ctx = await JarvisContext.build(
+    `Jarvis, find an article on wikipedia about chromium web browser engine and summarize it in 1000 words.`,
+    { embeddingsManager, executionCtx, openAIClient },
   );
 
-  // `Jarvis, I want you to write "hello world" into file named "cipa.txt"`,
-  // `Jarvis, find a wikipedia article about web browser bot prevention, summarize it to a table and save it to file called botd.txt`,
-  // `Jarvis, can estimate time complexity of code from url "https://pastebin.com/raw/247UB0yp" ?`,
-  // `Jarvis, can you make a sql query that selects all the users from the database?`,
+  const res = await ctx.run(50, "full");
 
-  const rootCtx = await jarvis.createContext(
-    `Jarvis, find an article on wikipedia about chromium web browser engine and summarize it in 1000 words`,
-  );
+  res.print();
 
-  const lastCtx = await jarvis.forward(rootCtx);
+  // const jarvis = new JarvisModel(
+  //   {},
+  //   executionCtx,
+  //   openAIClient,
+  //   embeddingManager,
+  // );
 
-  lastCtx.print();
+  // // `Jarvis, I want you to write "hello world" into file named "cipa.txt"`,
+  // // `Jarvis, find a wikipedia article about web browser bot prevention, summarize it to a table and save it to file called botd.txt`,
+  // // `Jarvis, can estimate time complexity of code from url "https://pastebin.com/raw/247UB0yp" ?`,
+  // // `Jarvis, can you make a sql query that selects all the users from the database?`,
+  // const rootCtx = await jarvis
+  //   .createContext()
+  //   .withInput(
+  //     `Jarvis, find an article on wikipedia about chromium web browser engine and summarize it in 1000 words`,
+  //   );
+
+  // const lastCtx = await jarvis.forward(rootCtx);
+
+  // lastCtx.print();
 
   // const inputEmbedding = await embeddingManager.create(`Create a new file`);
 

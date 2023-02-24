@@ -1,330 +1,254 @@
-import { delay, getRandomInt, makeId } from "@common/node";
 import chalk from "chalk";
 import { OpenAIApi } from "openai";
 
-import {
-  Embedding,
-  EmbeddingsManager,
-  hashEmbeddingText,
-} from "../modules/embeddings_manager";
+import { EmbeddingsManager } from "../modules/embeddings_manager";
+
+import { ExecutionContext } from "./execution_context";
 import {
   formatPromptBase,
   formatPromptFail,
   formatPromptInput,
-} from "../prompt";
+  formatPromptValidation,
+} from "./jarvis_prompt";
 
-import { ExecutionContext } from "./execution_context";
+const JARVIS_START_WORD = `==OUTPUT_START==`;
+const JARVIS_STOP_WORD = `==OUTPUT_END==`;
+
+export enum JarvisContextMode {
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  Initial = "initial",
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  Error = "error",
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  Validate = "validate",
+}
+
+export interface JarvisContextOptions {
+  input: string;
+  parentCtx?: JarvisContext;
+  depth?: number;
+}
+
+export interface JarvisContextDeps {
+  readonly embeddingsManager: EmbeddingsManager;
+  readonly executionCtx: ExecutionContext;
+  readonly openAIClient: OpenAIApi;
+}
+
+export interface JarvisContextExecutionResult {
+  logs: string[];
+  error: any;
+  code: string;
+  time: number;
+  prompt: string;
+  isDone: boolean;
+  hasFailed: boolean;
+  failReason?: string;
+}
 
 export class JarvisContext {
-  public id = makeId(8);
+  public readonly mode: JarvisContextMode = JarvisContextMode.Initial;
 
-  public parentCtx?: JarvisContext;
+  private executionResult?: JarvisContextExecutionResult;
 
-  public input: string;
-
-  public inputEmbedding: Embedding;
-
-  public prompt: string;
-
-  public code: string;
-
-  public codeError?: any;
-
-  public codeExecutionTime?: number;
-
-  public print(): void {
-    if (this.codeExecutionTime != null) {
-      console.log(
-        chalk.blue(`Execution time: ${this.codeExecutionTime / 1000}s`),
-      );
-    }
-
-    if (this.codeError == null) {
-      console.log(`\n${chalk.greenBright(this.code)}\n`);
-    } else {
-      console.log(chalk.magentaBright(`Prompt: ${this.input}`));
-      console.log(
-        `\n${chalk.redBright(
-          this.code,
-        )}\n\n-----------------------\n${chalk.red.bold(this.codeError)}`,
-      );
-    }
-  }
-}
-
-export interface JarvisModelOptions {
-  modelName: string;
-  stopWord: string;
-}
-
-export const JARVIS_MODEL_DEFAULT_OPTIONS: Partial<JarvisModelOptions> = {
-  modelName: "text-davinci-003",
-  stopWord: "==OUTPUT_END==",
-};
-
-export class JarvisModel {
-  public readonly options: JarvisModelOptions;
+  public readonly depth: number;
 
   constructor(
-    options: Partial<JarvisModelOptions>,
-    private readonly executionCtx: ExecutionContext,
-    private readonly openAIClient: OpenAIApi,
-    private readonly embeddingsManager: EmbeddingsManager,
+    public readonly options: JarvisContextOptions,
+    private readonly deps: JarvisContextDeps,
   ) {
-    this.options = {
-      ...JARVIS_MODEL_DEFAULT_OPTIONS,
-      ...options,
-    } as JarvisModelOptions;
+    this.depth = options.depth ?? 0;
+    if (this.options.parentCtx == null) {
+      this.mode = JarvisContextMode.Initial;
+    } else if (this.options.parentCtx.executionResult?.error != null) {
+      this.mode = JarvisContextMode.Error;
+    } else if (this.options.parentCtx.executionResult != null) {
+      this.mode = JarvisContextMode.Validate;
+    } else {
+      throw new Error("Invalid context");
+    }
   }
 
-  public async forward(rootCtx: JarvisContext): Promise<JarvisContext> {
-    let prevCtx: JarvisContext | undefined = undefined;
-
-    for (let i = 0; i < 5; i++) {
-      const currentCtx: JarvisContext =
-        prevCtx == null
-          ? rootCtx
-          : await this.createContext(prevCtx.input, prevCtx);
-
-      await this.runContext(currentCtx);
-
-      if (currentCtx.codeError == null) {
-        console.log(chalk.yellowBright.bold("Forward finished"));
-        return currentCtx;
-      }
-
-      prevCtx = currentCtx;
-
-      console.log(
-        chalk.yellowBright.bold(
-          `Failed to run context ${prevCtx?.id}. Attempt: ${i}`,
-        ),
-      );
-      currentCtx?.print();
-      console.log("\n\n");
-    }
-
-    if (prevCtx == null) {
-      throw new Error("Failed to run context");
-    }
-
-    return prevCtx;
-  }
-
-  public async createContext(
+  public static async build(
     input: string,
-    parentCtx?: JarvisContext,
+    deps: JarvisContextDeps,
   ): Promise<JarvisContext> {
-    input = input.trim();
-    const inputHash = hashEmbeddingText(input);
-    const inputEmbedding = await this.embeddingsManager.encode(
-      input,
-      inputHash,
+    return new JarvisContext({ input }, deps);
+  }
+
+  public child(): JarvisContext {
+    return new JarvisContext(
+      { ...this.options, parentCtx: this, depth: this.depth + 1 },
+      this.deps,
     );
+  }
 
-    const moduleEmbeddings = this.embeddingsManager.getBest(inputEmbedding);
+  public async buildPrompt(): Promise<string> {
+    const { input, parentCtx } = this.options;
 
-    const apiDefinition = moduleEmbeddings
-      .map((embedding) => embedding.text)
-      .join("\n");
+    const inputEmbedding = await this.deps.embeddingsManager.encode(input);
 
-    let prompt = `
-${formatPromptBase(apiDefinition)}
-`;
+    const embeddings = this.deps.embeddingsManager.getBest(inputEmbedding);
+    const apiDefinition =
+      embeddings.map((embedding) => embedding.text).join("\n") + "\n";
 
-    if (parentCtx != null) {
-      if (parentCtx.codeError != null) {
-        prompt += `\n${formatPromptFail(parentCtx)}`;
-      }
+    let prompt = `${formatPromptBase(apiDefinition).trim()}\n`;
+
+    if (parentCtx == null) {
+      prompt += formatPromptInput(input);
+    } else if (parentCtx.executionResult?.error != null) {
+      prompt += formatPromptFail(
+        input,
+        parentCtx!.executionResult!.code,
+        parentCtx!.executionResult!.error,
+      );
+    } else {
+      const logs = parentCtx.executionResult?.logs ?? [];
+      prompt += formatPromptValidation(
+        input,
+        parentCtx.executionResult!.code,
+        logs.length === 0 ? "No logs" : logs.join("\n"),
+      );
     }
-
-    prompt += `\n${formatPromptInput(input)}`;
 
     prompt = prompt.trim();
 
-    const code = await this.executePrompt(prompt);
-
-    const ctx = new JarvisContext();
-    ctx.input = input;
-    ctx.inputEmbedding = inputEmbedding;
-    ctx.prompt = prompt;
-    ctx.code = code;
-    ctx.parentCtx = parentCtx;
-
-    return ctx;
+    return prompt;
   }
 
-  private async runContext(ctx: JarvisContext): Promise<void> {
-    const startTime = performance.now();
-    const errors: any[] = [];
-    // console.log(chalk.cyanBright(ctx.code));
-    try {
-      await this.executionCtx.run(ctx.code);
-    } catch (error) {
-      console.log(chalk.red.italic.bold("Caught an error"));
-      errors.push(error);
-    } finally {
-      const codeExecutionTime = performance.now() - startTime;
-      ctx.codeExecutionTime = codeExecutionTime;
-      ctx.codeError = errors.length > 0 ? errors[0] : undefined;
+  public async forward(): Promise<JarvisContextExecutionResult> {
+    if (this.executionResult != null) {
+      throw new Error("Already executed");
     }
-  }
 
-  // protected async runCycle(
-  //   task: string,
-  //   parentArtifact?: JarvisRunArtifact,
-  // ): Promise<JarvisRunArtifact> {
-  //   const artifact = new JarvisRunArtifact(parentArtifact);
+    const prompt = await this.buildPrompt();
 
-  //   const taskEmbedding = await this.embeddingsManager.encode(task);
-
-  //   const prompt =
-  //     parentArtifact != null
-  //       ? await buildPromptFromArtifact(parentArtifact)
-  //       : await buildPrompt(task);
-
-  //   const code = await this.executePrompt(prompt);
-
-  //   const startTime = performance.now();
-
-  //   artifact.code = code;
-  //   artifact.task = task;
-  //   artifact.prompt = prompt;
-  //   artifact.taskEmbedding = taskEmbedding;
-
-  //   try {
-  //     const res = await this.executionCtx.run(code, false);
-  //     artifact.res = res;
-  //   } catch (error) {
-  //     artifact.error = error;
-  //   } finally {
-  //     const codeExecutionTime = performance.now() - startTime;
-  //     artifact.codeExecutionTime = codeExecutionTime;
-  //   }
-
-  //   return artifact;
-  // }
-
-  protected async executePrompt(prompt: string): Promise<string> {
-    //     return `
-    //     let wikipediaPage;
-    // try {
-    //   wikipediaPage = await ctx.wikipedia.page("Chromium (web browser engine)");
-    // } catch (err) {
-    //   console.error(err);
-    // }
-
-    // if (wikipediaPage) {
-    //   const summary = await ctx.text.summarize(wikipediaPage.content, 1000);
-    //   console.log(summary);
-    // };
-    //   `;
-    // await delay(1000);
-    // return `"${getRandomInt(
-    //   0,
-    //   1000,
-    // )}";async function main() {  const wikipediaPage = await ctx.wikipedia.page("Chromium (web browser engine)");
-    // const summary = await ctx.text.summarize(wikipediaPage.content, 1000);
-    // console.log(summary);"${getRandomInt(0, 1000)}"} await main();`;
-
-    const completion = await this.openAIClient.createCompletion({
+    const promptCompletion = await this.deps.openAIClient.createCompletion({
       model: "text-davinci-003",
       prompt,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       max_tokens: 800,
-      temperature: 0.0,
+      temperature: 0,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       top_p: 1,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       frequency_penalty: 0,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       presence_penalty: 0,
-      stop: this.options.stopWord,
+      stop: JARVIS_STOP_WORD,
     });
 
-    let res = completion?.data?.choices[0]?.text ?? "";
+    const code =
+      promptCompletion?.data?.choices[0]?.text
+        ?.replaceAll(JARVIS_STOP_WORD, "")
+        .replaceAll(JARVIS_START_WORD, "")
+        ?.trim() ?? "";
 
-    res = res.replaceAll(this.options.stopWord, "");
-    res = res.trim();
+    const executionRes: Partial<JarvisContextExecutionResult> = {
+      prompt,
+      code,
+      isDone: false,
+      logs: [],
+    };
+    const startTime = performance.now();
 
-    return res;
+    try {
+      await this.deps.executionCtx.run(code, {
+        console: {
+          log: (...args: any[]) => {
+            executionRes.logs!.push(...args);
+          },
+          error: (...args: any[]) => {
+            executionRes.logs!.push(...args);
+          },
+          warn: (...args: any[]) => {
+            executionRes.logs!.push(...args);
+          },
+        },
+        ctx: {
+          done: () => {
+            executionRes.isDone = true;
+          },
+          failed: (reason?: string) => {
+            executionRes.hasFailed = true;
+            executionRes.failReason = reason;
+          },
+        },
+      });
+    } catch (error) {
+      executionRes.error = error;
+    } finally {
+      executionRes.time = performance.now() - startTime;
+    }
+
+    this.executionResult = executionRes as JarvisContextExecutionResult;
+
+    return this.executionResult;
   }
 
-  // protected buildPromptForModule(
-  //   module: VirtualModule,
-  //   moduleScope: string,
-  // ): string {
-  //   const prompt = ``;
+  public async run(
+    maxDepth = 10,
+    debug: false | "full" | "code" = false,
+  ): Promise<JarvisContext> {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    let currentCtx: JarvisContext = this;
 
-  //   const methods = getVirtualMethodNames(module);
+    for (let i = 0; i < maxDepth; i++) {
+      console.log(
+        chalk.yellowBright.bold(
+          `Current forwad: ${currentCtx.depth}/${maxDepth}`,
+        ),
+      );
+      const res = await currentCtx.forward();
+      if (debug) {
+        if (debug === "full") {
+          console.log(res);
+        } else {
+          console.log(chalk.blackBright(res.code));
+          console.log(
+            chalk.white(
+              res.logs.length === 0 ? "No logs" : res.logs.join("\n"),
+            ),
+          );
+          if (res.error != null) {
+            console.log(chalk.redBright(res.error));
+          }
+        }
+      }
+      if (res.hasFailed) {
+        if (debug) {
+          console.log(res.failReason);
+        }
+        break;
+      }
+      if (res.isDone) {
+        return currentCtx;
+      }
+      currentCtx = currentCtx.child();
+    }
 
-  //   for (const methodName of methods) {
-  //     prompt += this.buildPromptForMethod(
-  //       module,
-  //       moduleScope,
-  //       (module as any)[methodName],
-  //       methodName,
-  //     );
-  //     prompt += `\n\n`;
-  //   }
+    return currentCtx;
+  }
 
-  //   return prompt;
-  // }
-
-  // protected buildPromptForMethod(
-  //   module: VirtualModule,
-  //   scope: string,
-  //   method: (...args: any[]) => any,
-  //   methodName: string,
-  // ): string {
-  //   const metadata = getVirtualMethodMetadata(module, methodName);
-  // }
-  // protected buildPromptForMethod(
-  //   module: VirtualModule,
-  //   scope: string,
-  //   method: (...args: any[]) => any,
-  //   methodName: string,
-  // ): string {
-  //   const metadata = getVirtualMethodMetadata(module, methodName);
-
-  //   // console.log(metadata);
-  //   // const args = Reflect.getMetadata("design:paramtypes", module, methodName);
-  //   // const returnType = Reflect.getMetadata(
-  //   //   "design:returntype",
-  //   //   module,
-  //   //   methodName,
-  //   // );
-  //   // console.log(args);
-
-  //   let prompt = `\``;
-
-  //   prompt += `${scope}.`;
-  //   prompt += `${methodName}(`;
-
-  //   prompt += metadata.args.map((arg) => arg.name).join(", ");
-
-  //   prompt += `) => \`${metadata.returnType}\``;
-
-  //   // // get returntype of returnType
-  //   // const returnTypeReturnType = Reflect.getMetadata(
-  //   //   "design:returntype",
-  //   //   returnType,
-  //   // );
-
-  //   // console.log(returnTypeReturnType);
-
-  //   // console.log(returnType);
-  //   // if (metadata.args != null) {
-  //   //   prompt += `${metadata.args}`;
-  //   // }
-  //   // prompt += `) => \`${metadata.returnType ?? "void"}\``;
-  //   // if (metadata.description != null) {
-  //   //   prompt += `\n${metadata.description}`;
-  //   // }
-  //   // if (metadata.examples != null) {
-  //   //   prompt += `\nExamples:\n`;
-  //   //   prompt += metadata.examples;
-  //   // }
-  //   return prompt;
-  // }
+  public print(): void {
+    const res = this.executionResult;
+    if (res == null) {
+      console.log(chalk.yellowBright.bold(`Not executed`));
+      return;
+    }
+    if (res.isDone) {
+      console.log(chalk.greenBright.bold(`Done at ${this.depth}`));
+      console.log(chalk.magentaBright(this.options.input));
+      console.log(chalk.blueBright(res.logs.join("\n")));
+      return;
+    }
+    console.log(res);
+    console.log(
+      chalk.redBright.bold(
+        `Could not fulfil the prompt input ${chalk.bgRedBright.black.bold(
+          this.options.input,
+        )}`,
+      ),
+    );
+  }
 }
