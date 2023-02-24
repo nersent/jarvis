@@ -83,7 +83,7 @@ const main = async (): Promise<void> => {
   // console.log(summary);
 
   const rootCtx = await JarvisContext.build(
-    `Jarvis, find any article on wikipedia about chromium web browser engine. do not mistake it with chromium metal. summarize chromium web browser engine it in 500 words to console. `,
+    `Jarvis, you must find an article on wikipedia about chromium web browser engine (not chromium metal), summarize it using text.summarize api in 1000 words and save it to file called "chromium.txt"`,
     { embeddingsManager, executionCtx, openAIClient },
   );
 

@@ -229,12 +229,13 @@ ctx.wikipedia.page(title: string, contentFormat?: "markdown" | "html" = "markdow
 Description: Returns a Wikipedia page based on title in English. If the page doesn't exist, it returns undefined. The content is in markdown format by default. The content is written in English.
 Examples:
 1. Get wikipedia page for "world"
-await ctx.wikipedia.page("world"); // { id: 123, title: "World", language: "en", url: "https://en.wikipedia.org/wiki/World", updatedAt: Date, content: "..." }
+const page = await ctx.wikipedia.page("world"); // { id: 123, title: "World", language: "en", url: "https://en.wikipedia.org/wiki/World", updatedAt: Date, content: "..." }
+// page may be undefined, so if it doesn't exists you can search for a different title
 `,
   // TEXT
   `
 ctx.text.complete(prompt: string, maxTokens?: number = 512) => Promise<string>
-Description: Returns the completion of the given prompt using GPT-3, a Language Model from OpenAI.Useful for generating text, answering questions ect. The prompt may be in any language. The returned text length is the given number of tokens.
+Description: Returns the completion of the given prompt using GPT-3, a Language Model from OpenAI.Useful for generating text, answering questions, difficult tasks ect. The prompt may be in any language. The returned text length is the given number of tokens.
 Warning: If prompt length is greater than 4000 chars, it will be truncated.
 Examples:
 1. Answer the question "Highest mountain in the world: "

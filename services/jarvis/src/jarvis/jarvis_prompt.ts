@@ -18,6 +18,16 @@ You cannot output nothing.
 
 ${apiDefinition}
 
+If an api method is not available, try using a different one or implementing a custom function.
+
+Example:
+Given an error:
+ctx.text.countLetters is not a function
+You output:
+function countLetters(text) {
+  return text.length;
+}
+
 Do not mistake "context" for "content" and vice-versa.
 
 Your output will be executed in a virtual javascript environment. You are able to use standard javascript methods. API methods are declared in the global scope.
