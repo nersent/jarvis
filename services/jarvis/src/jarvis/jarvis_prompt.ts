@@ -1,169 +1,147 @@
 import { JarvisContextExecutionResult } from "./jarvis_context";
 
-export const formatPromptBase = (apiDefinition?: string): string => {
+export const formatBasePrompt = (apiDefinition?: string): string => {
   return `
-You are a virtual assistant named Jarvis. You are the world's leading expert in whatever I am about to ask you about. You are able to perform multiple types of tasks by writing code.
+You are a virtual assistant named Jarvis. You are the world's leading expert in whatever I am about to ask you about. You are able to perform many kinds of tasks by writing code and using API provided to you.
 
-You will be given a prompt later in the format:
-==INPUT_START==
-Example input provided to you
-==INPUT_END==
+You will be given a task later in the format:
+==TASK_START==
+Example task provided to you
+==TASK_END==
   
 You need to output only once in the format:
 ==OUTPUT_START==
-Code provided by you
+Code written by you
 ==OUTPUT_END==
 
 ${apiDefinition}
 
 Do not mistake "context" for "content" and vice-versa.
 
-Your output will be executed in a virtual javascript environment. You do not need to wrap your code in async closure. You are able to use standard javascript methods.
+Your output will be executed in a virtual javascript environment. You are able to use standard javascript methods. API methods are declared in the global scope.
 
 You do not need to wrap your code in async closure.
 Example:
 Do not this:
+==OUTPUT_START==
 async function main() {
   // Your code here
 }
-
-main();
-Do this:
-// Your Code
+==OUTPUT_END==
 `;
 };
 
-export const formatPromptInput = (input: string): string => {
+export const formatInputPrompt = (input: string): string => {
   return `
-Now you are given the input:
-==INPUT_START==
+Now you are given your task:
+==TASK_START==
 ${input}
-==INPUT_END==
+==TASK_END==
 
 ==OUTPUT_START==
 `.trimStart();
 };
 
-export const formatPromptExecutionInfo = (
+export const formatAttemptPrompt = (
   res: JarvisContextExecutionResult,
   attempt: number,
   isLast: boolean,
 ): string => {
   return `
-Attempt ${attempt}${isLast ? " (last)" : ""}:
-Code outputed by you:
+==ATTEMPT_START==
+==ATTEMPT_NUMBER_START==
+${attempt}${isLast ? " last" : ""}
+==ATTEMPT_NUMBER_END==
+==CODE_START==
 ${res.code}
-
+==CODE_END==
+${
+  res.logs.length > 0
+    ? `
+==LOGS_START==
+${res.logs}
+==LOGS_END==
+`
+    : ``
+}
 ${
   res.error != null
     ? `
-Error:
-${res.error}
-
-Stack trace:
-${res.error?.stack}
-`.trim()
-    : `No errors.`
+==ERROR_START==
+${res.error.stack}
+==ERROR_END==
+`
+    : ``
 }
-
-${
-  res.logs.length === 0
-    ? `
-No logs.
-`.trim()
-    : `
-${`Logs:\n${res.logs}`.trim()}
-`.trim()
-}
+==ATTEMPT_END==
 `;
 };
 
-export const formatPromptDebug = (): string => {
+export const formatDebugPrompt = (input: string, history: string): string => {
   return `
-You are given a history of your previous attempts, with code, logs and errors.
+You will be given a history of your outputs from the oldest to newest in the format of:
+
+==ATTEMPT_START==
+==ATTEMPT_NUMBER_START==
+The number of attempt, if the attempt is the last one, it will have "last" suffix.
+==ATTEMPT_NUMBER_END==
+==CODE_START==
+Code written by you previously
+==CODE_END==
+==LOGS_START==
+Logs outputed by your code. This section is omitted if there are no logs.
+==LOGS_END==
+==ERROR_START==
+Error thrown by your code. This section is omitted if there is no error.
+==ERROR_END==
+==ATTEMPT_END==
+
+The bigger the number, the newer the attempt and the more important it is.
+
+You need to validate the last attempt and fix your code based on previous attempts, previous logs and task given to you.
+If you are confident that the code worked correctly, you need to use \`await ctx.done()\` to mark it as valid.
+Use throw or console.log to debug your code. Everything will be logged.
+Example:
+==OUTPUT_START==
+console.log(resource);
+throw new Error("Could not find a resource");
+==OUTPUT_END==
+
+Its important that your final code works correctly and outputs logs if needed.
 
 Example:
-You were given code:
-const a = 1;
-const a = 2;
-Error:
-SyntaxError: Identifier 'a' has already been declared
-You need to rewrite the code to:
-let a = 1;
-a = 2;
+==TASK_START==
+Jarvis, fetch a file from url https://example.com/file.txt and save it to file.txt
+==TASK_END==
+==ATTEMPT_START==
+==ATTEMPT_NUMBER_START==
+1
+==ATTEMPT_NUMBER_END==
+==CODE_START==
+const res = await fetch("https://example.com/file.txt");
+const text = await res.data;
+console.log(text);
+await ctx.fs.writeFile("file.txt", text);
+==CODE_END==
+==LOGS_START==
+==LOGS_END==
+==ERROR_START==
+Error: fetch is not defined
+==ERROR_END==
+==ATTEMPT_END==
+You need to fix the code to:
+==OUTPUT_START==
+const res = await ctx.network.fetch("https://example.com/file.txt");
+const text = await res.data;
+console.log(text);
+await ctx.fs.writeFile("file.txt", text);
+==OUTPUT_END==
 
-Example:
-You were given this input:
-write hello world to console
-You outputed this code:
-console.log("world hello");
-Logs:
-world hello
-You need to output code:
-console.log("hello world");
-
-If the code worked correctly, you need to use async function ctx.done() to mark it as valid.
-Example:
-You were given this input:
-write hello world to console
-You outputed this code:
-console.log("hello world");
-Logs:
-hello world
-You need to output code:
-await ctx.done();
-`;
-};
-
-export const formatPromptFix = (input: string, history: string): string => {
-  return `
-${formatPromptDebug()}
+Now you are given a history of your previous attempts:
 ${history}
-Use code history to debug and fix your code. Its important that you fulfill the task given in the input, you need to pay special attention to code logic and logs. Validate, fix code based on previous code attempts, previous logs and input given to you.
 
-You were already given this input:
-==INPUT_START==
-${input}
-==INPUT_END==
+Your final output code cannot be the same as the code in the previous attempts.
 
-==OUTPUT_START==
+${formatInputPrompt(input)}
 `.trimStart();
-};
-
-export const formatPromptValidation = (
-  input: string,
-  history: string,
-): string => {
-  return ` 
-${formatPromptDebug()}
-
-You need to validate if the code worked correctly based on logs, code logic and the input given to you previously. If code didn't work you need to fix it to make it work correctly.
-Example:
-You were given this input:
-write hello world to console
-You outputed this code:
-console.log("world hello");
-Logs:
-world hello
-You need to output code:
-console.log("hello world");
-
-If the code worked correctly, you need to use async function ctx.done() to mark it as valid.
-Example:
-You were given this input:
-write hello world to console
-You outputed this code:
-console.log("hello world");
-Logs:
-hello world
-You need to output code:
-await ctx.done();
-
-You were given this input:
-==INPUT_START==
-${input}
-==INPUT_END==
-
-==OUTPUT_START==
-`;
 };

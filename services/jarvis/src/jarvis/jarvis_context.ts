@@ -5,11 +5,10 @@ import { EmbeddingsManager } from "../modules/embeddings_manager";
 
 import { ExecutionContext } from "./execution_context";
 import {
-  formatPromptBase,
-  formatPromptExecutionInfo,
-  formatPromptFix,
-  formatPromptInput,
-  formatPromptValidation,
+  formatAttemptPrompt,
+  formatBasePrompt,
+  formatDebugPrompt,
+  formatInputPrompt,
 } from "./jarvis_prompt";
 
 const JARVIS_START_WORD = `==OUTPUT_START==`;
@@ -93,16 +92,13 @@ export class JarvisContext {
     const apiDefinition =
       embeddings.map((embedding) => embedding.text).join("\n") + "\n";
 
-    let prompt = `${formatPromptBase(apiDefinition).trim()}\n`;
+    let prompt = `${formatBasePrompt(apiDefinition).trim()}\n`;
 
     if (parentCtx == null) {
-      prompt += formatPromptInput(input);
-    } else if (parentCtx.executionResult?.error != null) {
-      const history = this.getExecutionHistoryPrompt();
-      prompt += formatPromptFix(input, history);
+      prompt += formatInputPrompt(input);
     } else {
       const history = this.getExecutionHistoryPrompt();
-      prompt += formatPromptFix(input, history);
+      prompt += formatDebugPrompt(input, history);
     }
 
     prompt = prompt.trim();
@@ -112,13 +108,13 @@ export class JarvisContext {
 
   private getExecutionHistoryPrompt(): string {
     const { parentCtx } = this.options;
-    if (parentCtx == null) return ``;
+    if (parentCtx == null) return `No history`;
     const nodes = parentCtx.getNodesToTop().slice(0, 2);
     const info = nodes
-      .map((node, index) =>
-        formatPromptExecutionInfo(
+      .map((node, index, arr) =>
+        formatAttemptPrompt(
           node.executionResult!,
-          node.depth,
+          arr.length - index,
           index === 0,
         ),
       )
@@ -138,7 +134,7 @@ export class JarvisContext {
       prompt,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       max_tokens: 800,
-      temperature: 0.2,
+      temperature: 0,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       top_p: 1,
       // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -266,9 +262,9 @@ export class JarvisContext {
     const nodes: JarvisContext[] = [];
 
     // eslint-disable-next-line @typescript-eslint/no-this-alias
-    let currentCtx: JarvisContext = this;
+    let currentCtx: JarvisContext | undefined = this;
 
-    while (currentCtx.options.parentCtx != null) {
+    while (currentCtx != null) {
       nodes.push(currentCtx);
       currentCtx = currentCtx.options.parentCtx;
     }
