@@ -82,14 +82,32 @@ const main = async (): Promise<void> => {
   // const summary = await text.summarize(wikipediaPage.content, 1000);
   // console.log(summary);
 
-  const ctx = await JarvisContext.build(
+  const rootCtx = await JarvisContext.build(
     `Jarvis, find an article on wikipedia about chromium web browser engine and summarize it in 1000 words.`,
     { embeddingsManager, executionCtx, openAIClient },
   );
 
-  const res = await ctx.run(50, "full");
+  const ctx = await rootCtx.run(6, "full");
 
-  res.print();
+  const nodes = ctx.getNodesToTop().reverse();
+
+  await writeFile(
+    resolve(".tree.json"),
+    JSON.stringify(
+      nodes.map((r) => ({
+        options: {
+          ...r.options,
+          parentCtx: undefined,
+        },
+        res: r.executionResult,
+      })),
+      null,
+      2,
+    ),
+    "utf-8",
+  );
+
+  ctx.print();
 
   // const jarvis = new JarvisModel(
   //   {},

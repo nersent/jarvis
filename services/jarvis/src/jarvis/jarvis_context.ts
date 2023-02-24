@@ -6,7 +6,8 @@ import { EmbeddingsManager } from "../modules/embeddings_manager";
 import { ExecutionContext } from "./execution_context";
 import {
   formatPromptBase,
-  formatPromptFail,
+  formatPromptExecutionInfo,
+  formatPromptFix,
   formatPromptInput,
   formatPromptValidation,
 } from "./jarvis_prompt";
@@ -49,7 +50,7 @@ export interface JarvisContextExecutionResult {
 export class JarvisContext {
   public readonly mode: JarvisContextMode = JarvisContextMode.Initial;
 
-  private executionResult?: JarvisContextExecutionResult;
+  public executionResult?: JarvisContextExecutionResult;
 
   public readonly depth: number;
 
@@ -97,23 +98,32 @@ export class JarvisContext {
     if (parentCtx == null) {
       prompt += formatPromptInput(input);
     } else if (parentCtx.executionResult?.error != null) {
-      prompt += formatPromptFail(
-        input,
-        parentCtx!.executionResult!.code,
-        parentCtx!.executionResult!.error,
-      );
+      const history = this.getExecutionHistoryPrompt();
+      prompt += formatPromptFix(input, history);
     } else {
-      const logs = parentCtx.executionResult?.logs ?? [];
-      prompt += formatPromptValidation(
-        input,
-        parentCtx.executionResult!.code,
-        logs.length === 0 ? "No logs" : logs.join("\n"),
-      );
+      const history = this.getExecutionHistoryPrompt();
+      prompt += formatPromptFix(input, history);
     }
 
     prompt = prompt.trim();
 
     return prompt;
+  }
+
+  private getExecutionHistoryPrompt(): string {
+    const { parentCtx } = this.options;
+    if (parentCtx == null) return ``;
+    const nodes = parentCtx.getNodesToTop().slice(0, 2);
+    const info = nodes
+      .map((node, index) =>
+        formatPromptExecutionInfo(
+          node.executionResult!,
+          node.depth,
+          index === 0,
+        ),
+      )
+      .reverse();
+    return info.join("\n");
   }
 
   public async forward(): Promise<JarvisContextExecutionResult> {
@@ -128,7 +138,7 @@ export class JarvisContext {
       prompt,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       max_tokens: 800,
-      temperature: 0,
+      temperature: 0.2,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       top_p: 1,
       // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -233,7 +243,7 @@ export class JarvisContext {
   public print(): void {
     const res = this.executionResult;
     if (res == null) {
-      console.log(chalk.yellowBright.bold(`Not executed`));
+      console.log(chalk.yellowBright.redBright(`Failed`));
       return;
     }
     if (res.isDone) {
@@ -250,5 +260,19 @@ export class JarvisContext {
         )}`,
       ),
     );
+  }
+
+  public getNodesToTop(): JarvisContext[] {
+    const nodes: JarvisContext[] = [];
+
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    let currentCtx: JarvisContext = this;
+
+    while (currentCtx.options.parentCtx != null) {
+      nodes.push(currentCtx);
+      currentCtx = currentCtx.options.parentCtx;
+    }
+
+    return nodes;
   }
 }

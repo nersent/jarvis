@@ -20,3 +20,4 @@ xd.json
 .venv
 .prompt.txt
 .embeddings_cache.json
+.tree.json
