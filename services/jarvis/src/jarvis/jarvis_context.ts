@@ -9,6 +9,7 @@ import {
   formatBasePrompt,
   formatDebugPrompt,
   formatInputPrompt,
+  prevEmbeddingsSearchPrompt,
 } from "./jarvis_prompt";
 
 const JARVIS_START_WORD = `==OUTPUT_START==`;
@@ -41,10 +42,20 @@ export interface JarvisContextExecutionResult {
   code: string;
   time: number;
   prompt: string;
+  apiDefinition: string;
   isDone: boolean;
   hasFailed: boolean;
   failReason?: string;
 }
+
+const removeUntil = (str: string, start: string, stop: string) => {
+  let startIndex = str.indexOf(start);
+  let stopIndex = str.indexOf(stop);
+  if (startIndex !== -1 && stopIndex !== -1) {
+    return str.slice(0, startIndex) + str.slice(stopIndex);
+  }
+  return str;
+};
 
 export class JarvisContext {
   public readonly mode: JarvisContextMode = JarvisContextMode.Initial;
@@ -83,27 +94,47 @@ export class JarvisContext {
     );
   }
 
-  public async buildPrompt(): Promise<string> {
+  public async buildPrompt(): Promise<{
+    prompt: string;
+    apiDefinition: string;
+  }> {
     const { input, parentCtx } = this.options;
 
-    const inputEmbedding = await this.deps.embeddingsManager.encode(input);
+    let prevPrompt = parentCtx?.executionResult?.prompt;
+    // remove ==RELEVANT_API_DOCS_START== until ==RELEVANT_API_DOCS_END==
+    if (prevPrompt != null) {
+      prevPrompt = removeUntil(
+        prevPrompt,
+        "==RELEVANT_API_DOCS_START==",
+        "==RELEVANT_API_DOCS_END==",
+      );
+      prevPrompt = removeUntil(prevPrompt, "==CODE_START==", "==CODE_END==");
+    }
+
+    const inputEmbedding = await this.deps.embeddingsManager.encode(
+      prevPrompt ?? input,
+    );
 
     const embeddings = this.deps.embeddingsManager.getBest(inputEmbedding);
-    const apiDefinition =
-      embeddings.map((embedding) => embedding.text).join("\n") + "\n";
+    const apiDefinition = embeddings
+      .map((embedding) => embedding.text)
+      .join("\n\n");
 
-    let prompt = `${formatBasePrompt(apiDefinition).trim()}\n`;
+    let prompt = `${formatBasePrompt().trim()}\n\n\n`;
 
     if (parentCtx == null) {
-      prompt += formatInputPrompt(input);
+      prompt += formatInputPrompt(input, apiDefinition);
     } else {
       const history = this.getExecutionHistoryPrompt();
-      prompt += formatDebugPrompt(input, history);
+      prompt += "\n" + formatDebugPrompt(input, history, apiDefinition);
     }
 
     prompt = prompt.trim();
 
-    return prompt;
+    return {
+      prompt,
+      apiDefinition,
+    };
   }
 
   private getExecutionHistoryPrompt(): string {
@@ -131,11 +162,11 @@ export class JarvisContext {
 
     const promptCompletion = await this.deps.openAIClient.createCompletion({
       // model: "text-davinci-003",
-      model: "code-davinci-002",
-      prompt,
+      model: "text-davinci-003",
+      prompt: prompt.prompt,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       max_tokens: 800,
-      temperature: 0.3,
+      temperature: 0,
       // eslint-disable-next-line @typescript-eslint/naming-convention
       top_p: 1,
       // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -152,7 +183,8 @@ export class JarvisContext {
         ?.trim() ?? "";
 
     const executionRes: Partial<JarvisContextExecutionResult> = {
-      prompt,
+      prompt: prompt.prompt,
+      apiDefinition: prompt.apiDefinition,
       code,
       isDone: false,
       logs: [],
@@ -209,7 +241,8 @@ export class JarvisContext {
       const res = await currentCtx.forward();
       if (debug) {
         if (debug === "full") {
-          console.log(res);
+          console.log(res.prompt);
+          console.log(res.code);
         } else {
           console.log(chalk.blackBright(res.code));
           console.log(
