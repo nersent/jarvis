@@ -6,8 +6,8 @@
   "prettier": "@nersent/prettier-config",
   "scripts": {
     "dev": "cross-env UV_THREADPOOL_SIZE=32 nx serve services/jarvis",
-    "docker:build": "docker build . -f ./Dockerfile -t jarvis_env",
-    "docker:run": "docker run -dit jarvis_env",
+    "docker:build": "docker build . -f ./Dockerfile -t jarvis_main",
+    "docker:run": "docker run --name jarvis_main -dit jarvis_main",
     "docker:ps": "docker ps -a"
   },
   "devDependencies": {
@@ -80,6 +80,7 @@
     "amqplib": "^0.10.3",
     "axios": "^0.27.2",
     "chalk": "^4.1.2",
+    "chatgpt": "^5.0.5",
     "cheerio": "^1.0.0-rc.12",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.0",

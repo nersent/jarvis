@@ -13,3 +13,4 @@ export * from "./child_process";
 export * from "./buffer";
 export * from "./alphabet";
 export * from "./object";
+export * from "./python";

@@ -1,0 +1,14 @@
+{
+  "root": "packages/jarvis",
+  "sourceRoot": "packages/jarvis/src",
+  "projectType": "library",
+  "targets": {
+    "lint": {
+      "executor": "@nrwl/linter:eslint",
+      "outputs": ["{options.outputFile}"],
+      "options": {
+        "lintFilePatterns": ["packages/jarvis/**/*.ts"]
+      }
+    }
+  }
+}

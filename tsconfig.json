@@ -31,7 +31,8 @@
     "rootDir": ".",
 
     "paths": {
-      "@common/node": ["common/node/src/index.ts"]
+      "@common/node": ["common/node/src/index.ts"],
+      "@nersent/jarvis": ["packages/jarvis/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

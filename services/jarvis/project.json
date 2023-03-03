@@ -11,14 +11,7 @@
         "main": "services/jarvis/src/index.ts",
         "tsConfig": "services/jarvis/tsconfig.app.json",
         "generatePackageJson": true,
-        "forwardAllArgs": false,
-        "assets": [
-          {
-            "glob": "declarations.ts",
-            "input": "services/jarvis/src/modules",
-            "output": "./metadata"
-          }
-        ]
+        "forwardAllArgs": false
       }
     },
     "serve": {

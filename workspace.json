@@ -2,6 +2,7 @@
   "version": 2,
   "projects": {
     "common/node": "common/node",
-    "services/jarvis": "services/jarvis"
+    "services/jarvis": "services/jarvis",
+    "packages/jarvis": "packages/jarvis"
   }
 }
