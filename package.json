@@ -6,7 +6,9 @@
   "prettier": "@nersent/prettier-config",
   "scripts": {
     "dev": "cross-env UV_THREADPOOL_SIZE=32 nx serve services/jarvis",
-    "docker:start": "docker-compose up"
+    "docker:build": "docker build . -f ./Dockerfile -t jarvis_env",
+    "docker:run": "docker run -dit jarvis_env",
+    "docker:ps": "docker ps -a"
   },
   "devDependencies": {
     "@nersent/eslint-config-ts": "^0.1.0",
