@@ -6,8 +6,12 @@
   "prettier": "@nersent/prettier-config",
   "scripts": {
     "dev": "cross-env UV_THREADPOOL_SIZE=32 nx serve services/jarvis",
+    "build:package:jarvis": "nx build packages/jarvis",
     "docker:build": "docker build . -f ./Dockerfile -t jarvis_main",
     "docker:run": "docker run --name jarvis_main -dit jarvis_main",
+    "docker:stop": "docker stop jarvis_main",
+    "docker:remove": "docker rm jarvis_main",
+    "docker:exec": "docker exec -it jarvis_main /bin/bash -c",
     "docker:ps": "docker ps -a"
   },
   "devDependencies": {

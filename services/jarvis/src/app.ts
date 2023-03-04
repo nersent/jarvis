@@ -16,11 +16,12 @@ import winston from "winston";
 
 import { AppModule } from "./app_module";
 import { ConfigService } from "./config/config_service";
-import { DockerClient } from "./docker/docker_client";
+import { DockerClient, DockerContainer } from "./docker/docker_client";
 import { HttpExceptionHandler } from "./errors/http_handler";
 import { ChatGPTJarvisContext } from "./jarvis/chatgpt_jarvis_context";
 import { buildInitialMessage } from "./jarvis/chatgpt_jarvis_prompts";
 import { JarvisContext } from "./jarvis/jarvis_context";
+import { JarvisService } from "./jarvis/jarvis_service";
 import { ChatGPTClient } from "./openai/chatgpt_client";
 
 export const runApp = async (): Promise<void> => {
@@ -58,7 +59,16 @@ export const runApp = async (): Promise<void> => {
   app.setGlobalPrefix("api");
 
   const config = app.get(ConfigService);
-  const chatGPTClient = new ChatGPTClient({ apiKey: config.openAIAccessKey });
+  const jarvisService = app.get(JarvisService);
+
+  await jarvisService.run(
+    `Jarvis, download url "https://stackoverflow.com/questions/57534295/npm-err-tracker-idealtree-already-exists-while-creating-the-docker-image-for" to file xd.html`,
+  );
+  // const dockerClient = new DockerClient();
+  // const dockerContainer = await dockerClient.getContainerByName(
+  //   config.jarvisContainerName,
+  // );
+  // console.log(await dockerContainer?.runBash("npm install @nersent/jarvis"));
 
   const listenPort = config.appPort;
   const listenHost = "0.0.0.0";

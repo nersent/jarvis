@@ -6,6 +6,8 @@ import Joi from "joi";
 
 import { ApiModule } from "./api/api_module";
 import { ConfigModule } from "./config/config_module";
+import { JarvisModule } from "./jarvis/jarvis_module";
+import { OpenAIModule } from "./openai/openai_module";
 
 @Module({
   imports: [
@@ -25,6 +27,8 @@ import { ConfigModule } from "./config/config_module";
     }),
     ConfigModule,
     ApiModule,
+    OpenAIModule,
+    JarvisModule,
   ],
   controllers: [],
   providers: [],

@@ -9,6 +9,9 @@ import { ChatGPTClient } from "../openai/chatgpt_client";
 import { TOKEN_CHATGPT_CLIENT } from "../openai/chatgpt_client_provider";
 import { TOKEN_OPENAI_CLIENT } from "../openai/openai_client_provider";
 
+import { ChatGPTJarvisContext } from "./chatgpt_jarvis_context";
+import { JarvisContext, JarvisTask } from "./jarvis_context";
+
 @Injectable()
 export class JarvisService {
   private readonly dockerClient: DockerClient;
@@ -31,8 +34,29 @@ export class JarvisService {
     return dockerContainer;
   }
 
-  public async runTask(task: string): Promise<void> {
+  private async createJarvisContext(
+    task: string,
+  ): Promise<ChatGPTJarvisContext> {
     const dockerContainer = await this.getDockerContainer();
+
+    return new ChatGPTJarvisContext(task, {
+      chatGPTClient: this.chatGPTClient,
+      openAIClient: this.openAIClient,
+      dockerContainer,
+    });
+  }
+
+  public async run(task: string): Promise<void> {
+    const ctx = await this.createJarvisContext(task);
+
+    await ctx.forward();
+    await ctx.forward();
+    await ctx.forward();
+    await ctx.forward();
+    console.log(ctx.messages);
+    // const run = await forward.run();
+
+    // console.log(run.getOutput());
 
     // const ctx: JarvisContext = new ChatGPTJarvisContext(
     //   buildInitialMessage(
@@ -41,7 +65,6 @@ export class JarvisService {
     //   ),
     //   { chatGPTClient, dockerContainer },
     // );
-
     // const forward = await ctx.forward();
     // const res = await forward.run();
   }

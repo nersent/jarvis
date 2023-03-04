@@ -28,8 +28,7 @@ export interface DockerContainerOptions {
   name: string;
 }
 
-export interface DockerContainerRunBashWithLogsResponse {
-  logs: string;
+export interface DockerContainerRunBashResponse {
   stdout: string;
   stderr: string;
   env: Record<string, any>;
@@ -48,7 +47,7 @@ export class DockerContainer {
     this.name = options.name;
   }
 
-  public async runBash(
+  public async runBashRaw(
     bash: string,
     env: Record<string, any> = {},
   ): Promise<execa.ExecaChildProcess> {
@@ -61,22 +60,23 @@ export class DockerContainer {
     });
   }
 
-  public async runBashWithLogs(
+  public async runBash(
     bash: string,
     env: Record<string, any> = {},
-  ): Promise<DockerContainerRunBashWithLogsResponse> {
+  ): Promise<DockerContainerRunBashResponse> {
     const normalizedBashScript = this.formatBashScript(bash);
-    const { stdout, stderr } = await this.runBash(normalizedBashScript, env);
+    const { stdout, stderr } = await this.runBashRaw(normalizedBashScript, env);
     const bashEnv = this.extractBashExportedVars(stdout);
-    const logs = this.extractSectionFromStdout(
+
+    const normalizedStdout = this.extractSectionFromStdout(
       stdout,
       BASH_PROGRAM_LOGS_SECTION_NAME,
     );
+    const normalizedStderr = stderr;
 
     return {
-      logs,
-      stderr,
-      stdout,
+      stderr: normalizedStdout,
+      stdout: normalizedStderr,
       env: { ...env, ...bashEnv },
     };
   }

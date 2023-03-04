@@ -37,18 +37,22 @@ import { makeId } from "@common/node";
 //   }
 // }
 
-export interface JarvisContext {
+export interface JarvisContext<T = any> {
   getId(): string;
-  getDepth(): number;
-  forward(): Promise<JarvisForwardContext>;
+  forward(target: T): Promise<JarvisForwardContext>;
 }
 
 export interface JarvisForwardContext {
-  getParent(): JarvisContext;
-  run(): Promise<JarvisRunContext>;
+  getOwner(): JarvisContext;
+  getParent(): JarvisForwardContext | undefined;
+  getDepth(): number;
 }
 
 export interface JarvisRunContext {
-  getParent(): JarvisForwardContext;
+  getOwner(): JarvisRunContext;
   getOutput(): string;
+}
+
+export class JarvisTask {
+  constructor(public readonly task: string) {}
 }

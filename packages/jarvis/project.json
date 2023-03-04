@@ -9,6 +9,14 @@
       "options": {
         "lintFilePatterns": ["packages/jarvis/**/*.ts"]
       }
+    },
+    "build": {
+      "executor": "@nrwl/js:tsc",
+      "options": {
+        "outputPath": "build/packages/jarvis",
+        "main": "packages/jarvis/src/index.ts",
+        "tsConfig": "packages/jarvis/tsconfig.lib.json"
+      }
     }
   }
 }

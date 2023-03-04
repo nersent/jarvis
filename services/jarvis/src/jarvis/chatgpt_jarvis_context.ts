@@ -1,6 +1,7 @@
 import assert from "assert";
 
 import { makeId } from "@common/node";
+import { OpenAIApi } from "openai";
 
 import { DockerContainer } from "../docker/docker_client";
 import { ChatGPTClient, ChatGPTMessage } from "../openai/chatgpt_client";
@@ -8,61 +9,115 @@ import { CodeBlock, extractCodeBlocks } from "../utils/code";
 
 import {
   buildInitialMessage,
+  buildLogsMessage,
   buildSystemPrompt,
+  buildTaskStepsPrompt,
 } from "./chatgpt_jarvis_prompts";
 import {
   JarvisContext,
   JarvisForwardContext,
-  JarvisRunContext,
+  JarvisTask,
 } from "./jarvis_context";
-
-export interface ChatGPTJarvisContextOptions {
-  depth?: number;
-}
-
 export interface ChatGPTJarvisContextDeps {
   chatGPTClient: ChatGPTClient;
   dockerContainer: DockerContainer;
+  openAIClient: OpenAIApi;
 }
 
-export interface ChatGPTJarvisTask {
-  content: string;
-  steps: string;
-}
+export class ChatGPTJarvisContext {
+  public readonly id: string;
 
-export interface ChatGPTJarvisContextData {
-  task: string;
-  taskSteps: string;
-  messages: ChatGPTMessage[];
-}
+  public currentForwardDepth: number;
 
-export class ChatGPTJarvisContext implements JarvisContext {
-  private readonly id: string;
+  public env: Record<string, any>;
 
-  private readonly depth: number;
-
-  private readonly data: string | ChatGPTJarvisContextData;
+  public messages: ChatGPTMessage[] = [];
 
   constructor(
-    data: string | ChatGPTJarvisContextData,
+    public readonly task: string,
     private readonly deps: ChatGPTJarvisContextDeps,
-    { depth }: ChatGPTJarvisContextOptions = {},
   ) {
     this.id = makeId();
-    this.data = data;
-    this.depth = depth ?? 0;
+    this.env = {};
+    this.currentForwardDepth = 0;
   }
 
-  public getId(): string {
-    return this.id;
+  public async forward(): Promise<boolean> {
+    if (this.messages.length === 0) {
+      const apiEmbeddings = await this.generateApiEmbeddings(this.task);
+      const taskSteps = await this.generateTaskSteps(this.task, apiEmbeddings);
+      this.messages = [
+        {
+          role: "system",
+          content: buildSystemPrompt(apiEmbeddings),
+        },
+        {
+          role: "user",
+          content: buildInitialMessage(this.task, taskSteps),
+        },
+      ];
+    }
+
+    const res = await this.deps.chatGPTClient.complete(this.messages, {
+      temperature: 0,
+    });
+    const choice = res.choices[0];
+    const message = choice.message;
+
+    this.messages.push(message);
+
+    const logs = await this.run(message.content);
+
+    this.messages.push({
+      role: "user",
+      content: buildLogsMessage(logs ?? ""),
+    });
+
+    this.currentForwardDepth += 1;
+
+    return false;
   }
 
-  public getDepth(): number {
-    return this.depth;
+  private async run(text: string): Promise<string | undefined> {
+    const codeBlocks = extractCodeBlocks(text);
+
+    let ctxLogs: string | undefined = undefined;
+    let ctxEnv: Record<string, any> = {};
+
+    for (const block of codeBlocks) {
+      if (block.lang === "bash" || block.lang === "") {
+        let bashScript = block.content;
+        let additionalLogs = "";
+
+        if (bashScript.includes(`npm install @nersent/jarvis`)) {
+          bashScript = bashScript.replaceAll(`npm install @nersent/jarvis`, "");
+          additionalLogs +=
+            "Node.js package @nersent/jarvis is already installed";
+        }
+
+        const { stdout, env, stderr } = await this.deps.dockerContainer.runBash(
+          bashScript,
+          ctxEnv,
+        );
+
+        const logs = `${stdout}${additionalLogs}\n${stderr}`;
+
+        if (stderr?.trim().length > 0) {
+          console.log(`StdErr: ${stderr}`);
+        }
+
+        ctxLogs = ctxLogs == null ? `${logs}` : `${ctxLogs}\n${logs}`;
+        ctxEnv = { ...ctxEnv, ...env };
+      }
+    }
+
+    this.env = { ...this.env, ...ctxEnv };
+
+    return ctxLogs;
   }
 
-  public async forward(): Promise<ChatGPTJarvisForwardContext> {
-    const apiDefinition = `
+  private async generateApiEmbeddings(task: string): Promise<string> {
+    return `
 Method: network.fetch(url: string): Promise<string>
 Description: Fetches an URL
 Returns: Returns contents of the URL
@@ -80,151 +135,27 @@ Description: Translates a text from origin language to target language.
 Method: pdf.fromText(text: string): Promise<Buffer>
 Description: Creates a PDF file out of the text.
 
-Method: messenger.send(user: string, message: string, attachments?: string[]): Promise<void>
-Description: Sends a message to the user on messenger. Can send files, by providing their path.
-
-Method: messenger.me(): Promise<string>
-Description: Returns current username.
-
 Method: ctx.message(message: string): Promise<void>
 Description: Sends a message to the user. You must use it for direct communication.
 
 Method: ctx.done(message: string): Promise<void>
 Description: Acknowledges that you successfully finished your task. 
-`;
+  `;
+  }
 
-    const messages: ChatGPTMessage[] = [
-      {
-        role: "system",
-        content: buildSystemPrompt(apiDefinition),
-      },
-    ];
-
-    if (typeof this.data === "string") {
-      messages.push({
-        role: "user",
-        content: this.data,
-      });
-    } else {
-      messages.push(...this.data.messages);
-    }
-
-    const res = await this.deps.chatGPTClient.complete(messages, {
+  private async generateTaskSteps(
+    task: string,
+    apiEmbeddings: string,
+  ): Promise<string> {
+    const prompt = buildTaskStepsPrompt(task, apiEmbeddings);
+    const promptCompletion = await this.deps.openAIClient.createCompletion({
+      model: "text-davinci-003",
+      prompt: prompt,
       temperature: 0,
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      max_tokens: 500,
     });
-    //     const res = {
-    //       choices: [
-    //         {
-    //           message: {
-    //             role: "xd",
-    //             content: `
-    // \`\`\`bash
-    // GOWNO="xd"
-    // echo "aha"
-    // \`\`\`
-
-    // \`\`\`bash
-    // echo "xd"
-    // echo $GOWNO
-    // \`\`\`
-    // `,
-    //           } as ChatGPTMessage,
-    //         },
-    //       ],
-    //     };
-    const choice = res.choices[0];
-
-    const forwardCtx = new ChatGPTJarvisForwardContext(
-      {
-        message: choice.message.content,
-        parent: this,
-      },
-      this.deps.dockerContainer,
-    );
-
-    return forwardCtx;
-  }
-}
-
-export interface ChatGPTJarvisForwardContextOptions {
-  message: string;
-  parent: ChatGPTJarvisContext;
-}
-
-export class ChatGPTJarvisForwardContext implements JarvisForwardContext {
-  private readonly parent: ChatGPTJarvisContext;
-
-  public readonly codeBlocks: CodeBlock[] = [];
-
-  constructor(
-    options: ChatGPTJarvisForwardContextOptions,
-    private readonly dockerContainer: DockerContainer,
-  ) {
-    this.parent = options.parent;
-
-    this.codeBlocks = extractCodeBlocks(options.message);
-  }
-
-  public getParent(): ChatGPTJarvisContext {
-    return this.parent;
-  }
-
-  public async run(): Promise<ChatGPTJarvisRunContext> {
-    let ctxLogs: string | undefined = undefined;
-    let ctxEnv: Record<string, any> = {};
-
-    for (const block of this.codeBlocks) {
-      if (block.lang === "bash") {
-        const bashScript = block.content;
-
-        const { logs, env } = await this.dockerContainer.runBashWithLogs(
-          bashScript,
-          ctxEnv,
-        );
-
-        ctxLogs = ctxLogs == null ? `${logs}` : `${ctxLogs}\n${logs}`;
-        ctxEnv = { ...ctxEnv, ...env };
-      }
-    }
-
-    const runCtx = new ChatGPTJarvisRunContext({
-      logs: ctxLogs,
-      env: ctxEnv,
-      parent: this,
-    });
-
-    return runCtx;
-  }
-}
-
-export interface ChatGPTJarvisRunContextOptions {
-  logs: string | undefined;
-  env: Record<string, any>;
-  parent: ChatGPTJarvisForwardContext;
-}
-
-export class ChatGPTJarvisRunContext implements JarvisRunContext {
-  private readonly logs: string | undefined;
-
-  private readonly env: Record<string, any>;
-
-  private readonly parent: ChatGPTJarvisForwardContext;
-
-  constructor(options: ChatGPTJarvisRunContextOptions) {
-    this.logs = options.logs;
-    this.env = options.env;
-    this.parent = options.parent;
-  }
-
-  public getParent(): JarvisForwardContext {
-    return this.parent;
-  }
-
-  public getOutput(): string {
-    return this.logs ?? "";
-  }
-
-  public getEnv(): Record<string, any> {
-    return this.env;
+    const res = promptCompletion.data.choices[0].text ?? "";
+    return res?.trim();
   }
 }
