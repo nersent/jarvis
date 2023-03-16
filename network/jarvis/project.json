@@ -1,0 +1,22 @@
+{
+  "root": "network/jarvis",
+  "sourceRoot": "network/jarvis/src",
+  "projectType": "library",
+  "targets": {
+    "build": {
+      "executor": "@nrwl/js:tsc",
+      "options": {
+        "outputPath": "build/network/jarvis",
+        "main": "network/jarvis/src/index.ts",
+        "tsConfig": "network/jarvis/tsconfig.lib.json"
+      }
+    },
+    "lint": {
+      "executor": "@nrwl/linter:eslint",
+      "outputs": ["{options.outputFile}"],
+      "options": {
+        "lintFilePatterns": ["network/jarvis/**/*.ts"]
+      }
+    }
+  }
+}

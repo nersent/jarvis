@@ -32,7 +32,8 @@
 
     "paths": {
       "@common/node": ["common/node/src/index.ts"],
-      "@nersent/jarvis": ["packages/jarvis/src/index.ts"]
+      "@nersent/jarvis": ["packages/jarvis/src/index.ts"],
+      "@network/jarvis": ["network/jarvis/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

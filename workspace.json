@@ -3,6 +3,7 @@
   "projects": {
     "common/node": "common/node",
     "services/jarvis": "services/jarvis",
-    "packages/jarvis": "packages/jarvis"
+    "packages/jarvis": "packages/jarvis",
+    "network/jarvis": "network/jarvis"
   }
 }

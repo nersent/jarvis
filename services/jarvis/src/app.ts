@@ -18,10 +18,8 @@ import { AppModule } from "./app_module";
 import { ConfigService } from "./config/config_service";
 import { DockerClient, DockerContainer } from "./docker/docker_client";
 import { HttpExceptionHandler } from "./errors/http_handler";
-import { ChatGPTJarvisContext } from "./jarvis/chatgpt_jarvis_context";
-import { buildInitialMessage } from "./jarvis/chatgpt_jarvis_prompts";
-import { JarvisContext } from "./jarvis/jarvis_context";
 import { JarvisService } from "./jarvis/jarvis_service";
+import { ChatGPTJarvisContext } from "./jarvis/models/chatgpt/chatgpt_jarvis_context";
 import { ChatGPTClient } from "./openai/chatgpt_client";
 
 export const runApp = async (): Promise<void> => {
@@ -60,21 +58,64 @@ export const runApp = async (): Promise<void> => {
 
   const config = app.get(ConfigService);
   const jarvisService = app.get(JarvisService);
-
-  await jarvisService.run(
-    `Jarvis, download url "https://stackoverflow.com/questions/57534295/npm-err-tracker-idealtree-already-exists-while-creating-the-docker-image-for" to file xd.html`,
+  const dockerClient = new DockerClient();
+  const dockerContainer = await dockerClient.getContainerByName(
+    config.jarvisContainerName,
   );
-  // const dockerClient = new DockerClient();
-  // const dockerContainer = await dockerClient.getContainerByName(
-  //   config.jarvisContainerName,
+
+  //   const xd = await dockerContainer?.runBash(`
+  // #!/bin/bash
+  // # Fetch the contents of the URL google.com
+  // contents=$(node -e "const { network } = require('@nersent/jarvis'); network.fetch('https://www.google.com');")
+
+  // # Check if contents are fetched successfully
+  // if [ -z "$contents" ]
+  // then
+  //   echo "Error: Failed to fetch contents of the URL"
+  //   exit 1
+  // fi
+
+  // echo "Contents of the URL fetched successfully"`);
+  //   console.log(xd);
+
+  // await jarvisService.run(
+  //   `Jarvis, download url "https://stackoverflow.com/questions/57534295/npm-err-tracker-idealtree-already-exists-while-creating-the-docker-image-for" to file xd.html`,
   // );
-  // console.log(await dockerContainer?.runBash("npm install @nersent/jarvis"));
+
+  //   const res = await dockerContainer?.runBash(`
+  // #!/bin/bash
+
+  // # create method _on_bash_exit
+  // function _on_bash_exit {
+  //   echo  "Exiting bash script"
+
+  // }
+  // trap _on_bash_exit EXIT
+
+  // # Fetch the contents of the URL google.com
+  // contents=$(node -e "const { network } = require('@nersent/jarvis'); network.fetch('https://www.google.com');")
+
+  // # Check if contents are fetched successfully
+  // if [ -z "$contents" ]
+  // then
+  //   echo "Error: Failed to fetch contents of the URL"
+  //   exit 1
+  // fi
+
+  // echo "Contents of the URL fetched successfully"
+  // `);
+
+  //   console.log(res);
 
   const listenPort = config.appPort;
   const listenHost = "0.0.0.0";
 
-  return app.listen(listenPort, listenHost, (err, address) => {
+  return app.listen(listenPort, listenHost, async (err, address) => {
     if (err) throw err;
     console.log(`Listening on ${address}`);
+
+    // await jarvisService.run(
+    //   `view the contents of the url "https://www.google.com"`,
+    // );
   });
 };

@@ -8,10 +8,10 @@
     "dev": "cross-env UV_THREADPOOL_SIZE=32 nx serve services/jarvis",
     "build:package:jarvis": "nx build packages/jarvis",
     "docker:build": "docker build . -f ./Dockerfile -t jarvis_main",
-    "docker:run": "docker run --name jarvis_main -dit jarvis_main",
+    "docker:start": "docker run --rm --network host --name jarvis_main -dit jarvis_main",
     "docker:stop": "docker stop jarvis_main",
     "docker:remove": "docker rm jarvis_main",
-    "docker:exec": "docker exec -it jarvis_main /bin/bash -c",
+    "docker:exec": "docker exec -it jarvis_main /bin/bash",
     "docker:ps": "docker ps -a"
   },
   "devDependencies": {
@@ -25,6 +25,7 @@
     "@nrwl/node": "^13.10.1",
     "@nrwl/nx": "^7.8.7",
     "@nrwl/workspace": "^13.10.1",
+    "@types/ip": "^1.1.0",
     "@types/jest": "^27.4.1",
     "@types/mailparser": "^3.4.0",
     "@types/node": "^18.11.12",
@@ -101,6 +102,7 @@
     "googleapis": "^111.0.0",
     "gpt3-tokenizer": "^1.1.5",
     "http2-wrapper": "^2.2.0",
+    "ip": "^1.1.8",
     "joi": "^17.7.0",
     "mailhog": "^4.16.0",
     "mailparser": "^3.6.2",

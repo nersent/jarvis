@@ -1,3 +1,6 @@
+import { ContextMarkAsDoneDto, ContextMessageDto } from "@network/jarvis";
+
+import { getAxios } from "../internal";
 import { FunctionEmbeddingOptions } from "../internal/embeddings";
 
 const MESSAGE_FN_EMBEDDING: FunctionEmbeddingOptions = {
@@ -7,7 +10,7 @@ const MESSAGE_FN_EMBEDDING: FunctionEmbeddingOptions = {
 };
 
 export const message = async (text: string): Promise<void> => {
-  console.log();
+  await getAxios().post(`ctx/message`, { text } as ContextMessageDto);
 };
 
 const DONE_FN_EMBEDDING: FunctionEmbeddingOptions = {
@@ -15,8 +18,8 @@ const DONE_FN_EMBEDDING: FunctionEmbeddingOptions = {
   description: "Acknowledges that you successfully finished your task.",
 };
 
-export const done = async (text?: string): Promise<void> => {
-  console.log();
+export const done = async (message?: string): Promise<void> => {
+  await getAxios().post(`ctx/done`, { message } as ContextMarkAsDoneDto);
 };
 
 export const EMBEDDINGS = [MESSAGE_FN_EMBEDDING, DONE_FN_EMBEDDING];

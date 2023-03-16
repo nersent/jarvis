@@ -28,15 +28,23 @@ export interface DockerContainerOptions {
   name: string;
 }
 
-export interface DockerContainerRunBashResponse {
+export interface DockerContainerRunBashRawResponse {
   stdout: string;
   stderr: string;
+}
+
+export interface DockerContainerRunBashResponse
+  extends DockerContainerRunBashRawResponse {
   env: Record<string, any>;
 }
 
 const BASH_INITIAL_VARS_SECTION_NAME = "INITIAL_VARS";
 const BASH_FINAL_VARS_SECTION_NAME = "FINAL_VARS";
 const BASH_PROGRAM_LOGS_SECTION_NAME = "PROGRAM_LOGS";
+
+export interface DockerRunBashOptions {
+  env?: Record<string, any>;
+}
 
 export class DockerContainer {
   public readonly id: string;
@@ -49,23 +57,51 @@ export class DockerContainer {
 
   public async runBashRaw(
     bash: string,
-    env: Record<string, any> = {},
-  ): Promise<execa.ExecaChildProcess> {
-    return execa(`docker`, [`exec`, this.id, `/bin/bash`, `-c`, bash], {
-      cwd: process.cwd(),
-      env: {
-        ...env,
-        ...process.env,
-      },
-    });
+    options: DockerRunBashOptions = {},
+  ): Promise<DockerContainerRunBashRawResponse> {
+    let bashWithEnv = ``;
+    for (const [key, value] of Object.entries(options.env ?? {})) {
+      bashWithEnv += `export ${key}="${value}";\n`;
+    }
+    bashWithEnv += bash;
+    const args: string[] = [`exec`, this.id];
+    args.push(`/bin/bash`, `-c`, bashWithEnv);
+
+    let stdout = ``;
+    let stderr = ``;
+
+    try {
+      const res = await execa(`docker`, args, {
+        cwd: process.cwd(),
+      });
+      stdout = res.stdout;
+      stderr = res.stderr;
+    } catch (err) {
+      if (err != null && typeof err === "object") {
+        if ("stdout" in err) {
+          stdout = err["stdout"] as string;
+        }
+        if ("stderr" in err) {
+          stderr = err["stderr"] as string;
+        }
+      } else {
+        throw err;
+      }
+    }
+
+    return { stdout, stderr };
   }
 
   public async runBash(
     bash: string,
-    env: Record<string, any> = {},
+    options: DockerRunBashOptions = {},
   ): Promise<DockerContainerRunBashResponse> {
+    const env = options?.env ?? {};
     const normalizedBashScript = this.formatBashScript(bash);
-    const { stdout, stderr } = await this.runBashRaw(normalizedBashScript, env);
+    const { stdout, stderr } = await this.runBashRaw(normalizedBashScript, {
+      ...options,
+      env,
+    });
     const bashEnv = this.extractBashExportedVars(stdout);
 
     const normalizedStdout = this.extractSectionFromStdout(
@@ -133,6 +169,18 @@ function _internal_dump_vars {
     fi
   done
 }
+
+function _on_bash_exit {
+  if [[ $? -ne 0 ]]; then
+    echo "${this.formatSectionHeader(BASH_PROGRAM_LOGS_SECTION_NAME, false)}"
+
+    echo ${this.formatSectionHeader(BASH_FINAL_VARS_SECTION_NAME, true)}
+    _internal_dump_vars
+    echo ${this.formatSectionHeader(BASH_FINAL_VARS_SECTION_NAME, false)}
+  fi
+}
+
+trap _on_bash_exit EXIT
 
 echo ${this.formatSectionHeader(BASH_INITIAL_VARS_SECTION_NAME, true)}
 _internal_dump_vars
