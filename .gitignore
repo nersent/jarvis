@@ -21,3 +21,5 @@ xd.json
 .prompt.txt
 .embeddings_cache.json
 .tree.json
+logs.log
+.jarvis

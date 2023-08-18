@@ -22,18 +22,13 @@
     "noImplicitOverride": true,
     "strictPropertyInitialization": false,
     "noPropertyAccessFromIndexSignature": true,
-    "module": "esnext",
+    "module": "commonjs",
     "target": "es6",
     "lib": ["esnext", "dom", "dom.iterable"],
     "moduleResolution": "node",
-
     "baseUrl": ".",
     "rootDir": ".",
-
     "paths": {
-      "@common/node": ["common/node/src/index.ts"],
-      "@nersent/jarvis": ["packages/jarvis/src/index.ts"],
-      "@network/jarvis": ["network/jarvis/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

@@ -22,5 +22,5 @@
       }
     }
   },
-  "defaultProject": "services/jarvis"
+  "defaultProject": "packages/scrapper"
 }
