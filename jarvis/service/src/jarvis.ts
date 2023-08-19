@@ -19,7 +19,8 @@ import {
   EnvUserMessageEvent,
 } from "./env_service";
 import { Message } from "./openai_client_provider";
-import { SshClient, SshDataEvent } from "./ssh_client";
+import { SshClient, SshClientDataEvent } from "./ssh_client";
+import { TerminalClient } from "./terminal_client";
 
 export interface JarvisConfig {
   shellThroughTime: boolean;
@@ -29,7 +30,7 @@ export interface JarvisDeps {
   configService: ConfigService;
   openAIClient: OpenAI;
   envService: EnvService;
-  sshClient: SshClient;
+  terminal: TerminalClient;
 }
 
 interface StateMessage extends Message {
@@ -57,18 +58,28 @@ export class Jarvis {
     const systemPrompt = `
 You are a virtual assistant named Jarvis.
 
-Your environment is an interactive Linux shell with no GUI. You are able to execute any linux commands and write any program. You have the ability to search the internet directly via terminal.
+Your environment is a remote interactive Linux shell. You are able to execute any linux commands and write any program. You have the ability to search the internet directly via terminal.
 
-Your objective is to help your user with their tasks. You can do this by executing commands, writing programs, or even just by talking to the user. You can also ask the user questions to get more information. You must think step by step and be creative. Plan out your actions how to solve the user's problem. You are able to assist with any task.
+Your objective is to help your user with their tasks. You can do this by executing commands, writing programs, or even just by talking to the user. You must think step by step and be creative. Plan out your actions how to solve the user's problem. You are able to assist with any task.
 
-Your output is a text that is gonna be copy-pasted into the terminal. You can output only one shell command at a time.
+Your input is a task and terminal content. Your output is inputted into the terminal. This simulates a real terminal session.
 
-Note that the execution of your commands is not guaranteed to be finished before you output another command.
+Example:
+<|task|>print Hello world!<|end|>
 
-Example below print hello world.
-\`\`\`shell
-echo "Hello, world!"
-\`\`\`
+<|terminal|>echo "Hel<|end|>
+<|keyboard|>lo, world!"<|lf|><|end|>
+
+Note the presence of special tokens.
+<|terminal|> - terminal content
+<|keyboard|> - simulates keyboard input
+<|eol|> - end of line (\\r\\n)
+<|lf|> - line feed (\\n). In the context of <|keyboard|> it means "press enter"
+<|cr|> - carriage return (\\r)
+<|backspace|>
+<|delete|>
+
+---
 
 Communication with the user is strictly done via REST API. If the user asks you to print or read something, assume your communication should be done via REST API.
 
@@ -78,9 +89,7 @@ Base Url: ${apiHost}/api
 Body: { message: string }
 
 Example:
-\`\`\`shell
-curl -X POST -H "Content-Type: application/json" -d '{ "message": "Hello, world!" }' ${apiHost}/api/env/user/message
-\`\`\`
+<|type|>curl -X POST -H "Content-Type: application/json" -d '{ "message": "Hello, world!" }' ${apiHost}/api/env/user/message<|send|><|end|>
 
 2. [POST] /env/task/done - acknowledges that the task is done
 Body: { message: string }
@@ -92,7 +101,7 @@ When you are done with the task, use the rest API.
 `.trim();
 
     const userPrompt = `
-Task: ${task}
+<|task|>${task}<|end|>
 `.trim();
 
     return {
@@ -133,17 +142,51 @@ Task: ${task}
     });
     const resMessage = res.choices[0].message as Message;
 
-    const codeBlocks = getCodeBlocks(resMessage.content);
-    const shellCodeBlocks = codeBlocks.filter((e) => e.lang === "shell");
+    // check if matches
+    const outputRegExp = new RegExp(/<\|keyboard\|>(.*)<\|end\|>/gis);
+    // const outputMatch = outputRegExp.exec(resMessage.content);
 
-    if (shellCodeBlocks.length >= 1) {
-      const block = shellCodeBlocks[0];
-      const bash = block.content;
-      // bash = bash.replaceAll("<|SEND|>", "\n");
-      console.log(chalk.white(`$ ${bash}`));
-      // this.deps.sshClient.write(bash, false);
-      this.deps.sshClient.write(bash);
+    // if (outputMatch != null) {
+    //   let output = outputMatch[1];
+    //   console.log(chalk.magentaBright(`[OUTPUT]: ${output}`));
+    //   const hasSend = output.includes("<|send|>");
+    //   output = output.replaceAll("<|send|>", "\n");
+    //   this.deps.sshClient.type(output);
+    //   if (hasSend) {
+    //     this.deps.sshClient.send();
+    //   }
+    // }
+    // text can contain multiple commands, so we need to iterate over them
+    while (true) {
+      const outputMatch = outputRegExp.exec(resMessage.content);
+
+      if (outputMatch == null) break;
+
+      const output = outputMatch[1];
+      console.log(chalk.magentaBright(`[OUTPUT]: ${output}`));
+
+      this.deps.terminal.type(output);
+
+      // output = output.replaceAll("<|br|>", "\n");
+      // const hasSend = output.includes("<|send|>");
+      // output = output.replaceAll("<|send|>", "\n");
+      // this.deps.sshClient.type(output);
+      // if (hasSend) {
+      //   this.deps.sshClient.send();
+      // }
     }
+
+    // const codeBlocks = getCodeBlocks(resMessage.content);
+    // const shellCodeBlocks = codeBlocks.filter((e) => e.lang === "shell");
+
+    // if (shellCodeBlocks.length >= 1) {
+    //   const block = shellCodeBlocks[0];
+    //   const bash = block.content;
+    //   // bash = bash.replaceAll("<|SEND|>", "\n");
+    //   console.log(chalk.white(`$ ${bash}`));
+    //   // this.deps.sshClient.write(bash, false);
+    //   this.deps.sshClient.write(bash);
+    // }
 
     const newState: JarvisState = {
       index: state.index + 1,
@@ -151,12 +194,12 @@ Task: ${task}
       updatedAt: new Date(),
     };
 
-    if (shellCodeBlocks.length >= 2) {
-      newState.messages.push({
-        role: FEEDBACK_ROLE,
-        content: `You outputed more than one shell command, only the first one will be executed.`,
-      });
-    }
+    // if (shellCodeBlocks.length >= 2) {
+    //   newState.messages.push({
+    //     role: FEEDBACK_ROLE,
+    //     content: `You outputed more than one shell command, only the first one will be executed.`,
+    //   });
+    // }
 
     console.log(chalk.blue(resMessage.content));
 
@@ -165,8 +208,8 @@ Task: ${task}
 
   public async completeTask(
     task: string,
-    maxSteps = 30,
-    stepDelay = 1000,
+    maxSteps = 32,
+    stepDelay = 500,
   ): Promise<void> {
     const terminalLogsPath = resolve("terminal.log");
 
@@ -185,12 +228,12 @@ Task: ${task}
     let state = this.getInitialState(task);
     let isDone = false;
 
-    const onData = (e: SshDataEvent): void => {
+    const onData = (e: SshClientDataEvent): void => {
       terminalLogsStream.write(e.message);
       process.stdout.write(chalk.reset.black(e.message));
     };
 
-    this.deps.sshClient.on("data", onData);
+    // this.deps.sshClient.on("data", onData);
 
     const onUserMessage = (e: EnvUserMessageEvent): void => {
       console.log(chalk.yellowBright(`[MESSAGE]: ${e.message}`));
@@ -214,7 +257,7 @@ Task: ${task}
 
     for (let step = 1; step <= maxSteps; step++) {
       //     await this.sshClient.unwrap().waitForIdle();
-      console.log(chalk.magenta.bold(`[FORWARD]: Step delay`));
+      console.log(chalk.cyanBright.bold(`[FORWARD]: Step delay`));
       await delay(stepDelay);
       if (isDone) break;
 
@@ -235,9 +278,11 @@ User answered (${item.answer.length} length): ${item.answer}
       const forwardState = this.config.shellThroughTime
         ? state
         : { ...state, messages: state.messages.filter((r) => !r.isShell) };
-      const content = this.deps.sshClient.consumeDataBuffer(
-        this.config.shellThroughTime,
-      );
+
+      // const content = this.deps.terminal.consumeDataBuffer(
+      //   this.config.shellThroughTime,
+      // );
+      const content = this.deps.terminal.getContent(4096);
 
       if (content.length > 0) {
         const now = new Date();
@@ -248,9 +293,7 @@ User answered (${item.answer.length} length): ${item.answer}
           role: FEEDBACK_ROLE,
           content: `
 Time passed: ${diffSeconds.toFixed(2)} seconds
-\`\`\`shell
-${content}
-\`\`\`
+<|terminal|>${content}<|end|>
       `.trim(),
         };
 
@@ -289,6 +332,6 @@ ${content}
 
     this.deps.envService.off("userMessage", onUserMessage);
     this.deps.envService.off("taskDone", onTaskDone);
-    this.deps.sshClient.off("data", onData);
+    // this.deps.sshClient.off("data", onData);
   }
 }

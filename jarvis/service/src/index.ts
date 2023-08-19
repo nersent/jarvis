@@ -23,6 +23,13 @@ import {
   openAIClientProvider,
 } from "./openai_client_provider";
 import { SshClient } from "./ssh_client";
+import {
+  TOKEN_BACKSPACE,
+  TOKEN_CTRL,
+  TOKEN_DELETE,
+  TOKEN_SHIFT,
+  TerminalClient,
+} from "./terminal_client";
 
 @Module({
   imports: [
@@ -74,6 +81,27 @@ runApp(async (): Promise<void> => {
     password: configService.envSshPassword,
   });
 
+  const terminal = new TerminalClient(sshClient);
+
+  // terminal.type("ls");
+
+  // await delay(500);
+
+  // terminal.type(" -l");
+
+  // await delay(500);
+
+  // terminal.type(TOKEN_HOME);
+  // await delay(500);
+  // terminal.type(`xd`);
+  // terminal.type(TOKEN_END);
+  // terminal.type(`wrar`);
+  // terminal.type(`${TOKEN_DELETE}`);
+
+  // sshClient.on("data", (e) => process.stdout.write(e.message));
+
+  // sshClient.write("12\b", false);
+
   // sshClient.type("ls -l");
   // sshClient.send();
 
@@ -85,12 +113,16 @@ runApp(async (): Promise<void> => {
       configService,
       envService: app.get(EnvService),
       openAIClient: app.get(OPEN_AI_CLIENT_TOKEN),
-      sshClient,
+      terminal,
     },
   );
 
   // await jarvis.completeTask(
-  //   `find who is sentialx and xnerhu on github, save the information in a table format in pdf`,
+  //   `sing in to ssh nersent@nersent.com -p 1811 with password !#@Twojstary123 and list all files`,
+  // );
+
+  // await jarvis.completeTask(
+  //   `create a new folder at path /root/messenger and create a new nodejs (typescript) library that opens facebook messenger in browser and allows sending messages and receiving messages. make sure the api supports promises and is easy to use. also, it must allow to sign in via email and password`,
   // );
 
   // await jarvisService.init();

@@ -26,7 +26,7 @@ export interface SshClientEvent {
   client: SshClient;
 }
 
-export interface SshDataEvent extends SshClientEvent {
+export interface SshClientDataEvent extends SshClientEvent {
   message: string;
   // rawMessage: string;
 }
@@ -34,7 +34,7 @@ export interface SshDataEvent extends SshClientEvent {
 export type SshClientIdleEvent = SshClientEvent;
 
 export type SshClientEvents = {
-  data: (event: SshDataEvent) => void;
+  data: (event: SshClientDataEvent) => void;
 };
 
 export class SshClient extends EventRegistry<SshClientEvents> {
@@ -83,7 +83,7 @@ export class SshClient extends EventRegistry<SshClientEvents> {
 
   public send(): void {
     this.write(this.input, true);
-    this.input = "";
+    this.clear();
   }
 
   public async connect(options: SshClientConnectOptions): Promise<void> {
